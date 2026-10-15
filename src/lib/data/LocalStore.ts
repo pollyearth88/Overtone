@@ -105,24 +105,43 @@ export class LocalStore implements DataStore {
 
   // --- sessions ---
 
-  startSession(session: NewSession): Promise<SessionRecord> {
+  async startSession(session: NewSession): Promise<SessionRecord> {
     const record: SessionRecord = {
       ...session,
       id: newId(),
       startedAt: new Date().toISOString(),
     };
-    return this.mutate<SessionRecord[], SessionRecord>(KEYS.sessions, [], (current) => [
-      [...current, record],
-      record,
+    await this.putSession(record);
+    return record;
+  }
+
+  /**
+   * Store a complete session record, by id.
+   *
+   * Not part of `DataStore`. It exists so `SyncedStore` can mirror the *same*
+   * record into both stores — if each store minted its own id, the local copy
+   * and the server copy would be two different sessions, and the mirror would
+   * be useless as a fallback. Existing ids are left alone, matching the
+   * `ignoreDuplicates` upsert on the Supabase side: a replay must not blank
+   * the outcome of a session that has since been finished.
+   */
+  putSession(record: SessionRecord): Promise<void> {
+    return this.mutate<SessionRecord[], void>(KEYS.sessions, [], (current) => [
+      current.some((session) => session.id === record.id) ? current : [...current, record],
+      undefined,
     ]);
   }
 
-  finishSession(sessionId: string, outcome: SessionOutcome): Promise<void> {
+  /** `endedAt` is a parameter so `SyncedStore` can write the same value here
+   *  and on the server. See `SupabaseStore.finishSession`. */
+  finishSession(
+    sessionId: string,
+    outcome: SessionOutcome,
+    endedAt: string = new Date().toISOString(),
+  ): Promise<void> {
     return this.mutate<SessionRecord[], void>(KEYS.sessions, [], (current) => [
       current.map((session) =>
-        session.id === sessionId
-          ? { ...session, ...outcome, endedAt: new Date().toISOString() }
-          : session,
+        session.id === sessionId ? { ...session, ...outcome, endedAt } : session,
       ),
       undefined,
     ]);
@@ -142,15 +161,22 @@ export class LocalStore implements DataStore {
 
   // --- answers ---
 
-  recordAnswer(answer: NewAnswer): Promise<AnswerRecord> {
+  async recordAnswer(answer: NewAnswer): Promise<AnswerRecord> {
     const record: AnswerRecord = {
       ...answer,
       id: newId(),
       answeredAt: new Date().toISOString(),
     };
-    return this.mutate<AnswerRecord[], AnswerRecord>(KEYS.answers, [], (current) => {
+    await this.putAnswer(record);
+    return record;
+  }
+
+  /** Store a complete answer record, by id. See `putSession` for why. */
+  putAnswer(record: AnswerRecord): Promise<void> {
+    return this.mutate<AnswerRecord[], void>(KEYS.answers, [], (current) => {
+      if (current.some((answer) => answer.id === record.id)) return [current, undefined];
       const next = [...current, record];
-      return [next.length > MAX_ANSWERS ? next.slice(next.length - MAX_ANSWERS) : next, record];
+      return [next.length > MAX_ANSWERS ? next.slice(next.length - MAX_ANSWERS) : next, undefined];
     });
   }
 
@@ -193,21 +219,15 @@ export class LocalStore implements DataStore {
 
   // --- teardown ---
 
+  /**
+   * Wipes the whole IndexedDB database, not just this store's four keys.
+   *
+   * That is deliberate and it is why `SyncQueue` keeps its own database: a
+   * "clear my local data" that silently dropped unsynced answers on the floor
+   * would be the one bug in this area nobody would ever notice.
+   */
   async clear(): Promise<void> {
     this.writeChains.clear();
     await idbClear();
   }
-}
-
-let shared: LocalStore | null = null;
-
-/** The app's store. Phase 4 swaps this for a signed-in `SupabaseStore`. */
-export function getDataStore(): DataStore {
-  shared ??= new LocalStore();
-  return shared;
-}
-
-/** Test seam. */
-export function resetDataStore(): void {
-  shared = null;
 }

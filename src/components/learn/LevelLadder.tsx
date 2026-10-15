@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { CheckIcon, LockIcon, PlayIcon } from '@/components/ui/icons';
-import { getDataStore } from '@/lib/data/LocalStore';
+import { getDataStore } from '@/lib/data/activeStore';
 import type { SkillProgress } from '@/lib/data/types';
 import { adaptiveReadiness, ADAPTIVE_WINDOW } from '@/lib/learning/adaptive';
 import { levelProgress } from '@/lib/learning/mastery';

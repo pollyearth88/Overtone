@@ -45,7 +45,7 @@ vi.mock('../audio/ToneAudioEngine', () => ({
 }));
 
 const { useDrillStore } = await import('./drillStore');
-const { getDataStore } = await import('../data/LocalStore');
+const { getDataStore } = await import('../data/activeStore');
 const { newSkillProgress } = await import('../learning/progress');
 const { LEVEL_TEST_QUESTION_COUNT, PRACTICE_QUESTION_COUNT } = await import('../learning/mastery');
 

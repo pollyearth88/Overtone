@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 
+import { FeatureGate } from '@/components/auth/FeatureGate';
 import { ScaleDegreeDrill } from '@/components/drill/ScaleDegreeDrill';
 import { FocusLayer } from '@/components/FocusLayer';
+import { modeFeature } from '@/lib/entitlements';
 import { parseLevel } from '@/lib/modes/scaleDegrees';
 
 export const metadata: Metadata = {
@@ -19,7 +21,16 @@ export default async function ScaleDegreeDrillPage({ searchParams }: PageProps) 
 
   return (
     <FocusLayer>
-      <ScaleDegreeDrill level={level} kind={kind} />
+      {/*
+        Two gates, because they are two things that could be priced
+        differently: the mode itself, and level tests as a feature. Both are
+        `free` in v1 — see lib/entitlements.
+      */}
+      <FeatureGate feature={modeFeature('scaleDegrees')}>
+        <FeatureGate feature={kind === 'test' ? 'levelTest' : modeFeature('scaleDegrees')}>
+          <ScaleDegreeDrill level={level} kind={kind} />
+        </FeatureGate>
+      </FeatureGate>
     </FocusLayer>
   );
 }

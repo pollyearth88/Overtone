@@ -1,0 +1,26 @@
+-- Drop `skill_progress_level_within_unlocked`.
+--
+-- The constraint asserted `level <= highest_unlocked_level`, which read as an
+-- obvious invariant and is not one. The spec is explicit:
+--
+--   > It suggests a starting level per mode; users can still open any level
+--   > from the skill screen at any time.
+--
+-- and the Learn tab honours that — every rung of the ladder is a live link,
+-- locked or not, with the copy "Any level can be opened at any time." Opening
+-- one calls `setLevel()`, which moves `level` and deliberately does **not**
+-- touch `highest_unlocked_level`: that field means "the highest level you have
+-- *earned* by passing a test", and manually opening level 6 does not earn it.
+--
+-- So `level > highest_unlocked_level` is the normal, intended state for anyone
+-- exploring ahead of their tests, and this constraint would have rejected the
+-- very first `saveSkillProgress` after they did it. The failure would have
+-- landed mid-session, on a write the drill deliberately swallows, so the
+-- symptom would have been "my progress sometimes doesn't save" with nothing in
+-- the UI to explain it.
+--
+-- There is no narrower constraint worth putting in its place. The two fields
+-- are independent by design, and what keeps them sane is `lib/learning`, which
+-- is pure and tested.
+alter table public.skill_progress
+  drop constraint skill_progress_level_within_unlocked;

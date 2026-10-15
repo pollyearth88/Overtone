@@ -15,8 +15,7 @@
 import { create } from 'zustand';
 
 import { getAudioEngine } from '../audio/ToneAudioEngine';
-import type { InstrumentId } from '../audio/instruments';
-import { getDataStore } from '../data/LocalStore';
+import { getDataStore } from '../data/activeStore';
 import type { SkillProgress } from '../data/types';
 import { applyAnswer, applyLevelTest, newSkillProgress, setLevel } from '../learning/progress';
 import { ADAPTIVE_WINDOW } from '../learning/adaptive';
@@ -26,7 +25,6 @@ import {
   summariseAnswers,
 } from '../learning/mastery';
 import {
-  DEFAULT_CADENCE_GAP_SECONDS,
   carriesForwardInto,
   levelChoiceCount,
   levelStarterCount,
@@ -35,6 +33,8 @@ import {
   unlockedChoiceIds,
 } from '../modes/scaleDegrees';
 import type { Question, SessionKind } from '../modes/types';
+import { currentSettings } from '../settings/store';
+import { DEFAULT_USER_SETTINGS, type UserSettings } from '../settings/types';
 import { keyId } from '../theory/keys';
 
 /** Where the drill is in the question loop. */
@@ -49,33 +49,21 @@ export interface GivenAnswer {
   responseMs: number;
 }
 
-export interface DrillSettings {
-  instruments: readonly InstrumentId[];
-  /** Auto-advance after a correct answer. The spec makes this switchable. */
-  autoAdvance: boolean;
-  /**
-   * Milliseconds to hold correct feedback before advancing. Long enough to read
-   * the degree name and its "feel" line without the session dragging.
-   */
-  autoAdvanceMs: number;
-  /**
-   * Milliseconds between the cadence ending and the target note sounding.
-   * Long enough for the key to settle, short enough that the two still feel
-   * like one phrase.
-   */
-  cadenceGapMs: number;
-}
+/**
+ * The four knobs a session runs with.
+ *
+ * Phase 3 hard-coded these here with a TODO saying Phase 4's Settings page
+ * should own them. It now does: this is an alias for `UserSettings`, and
+ * `start()` reads the user's stored values unless a caller overrides them.
+ * Kept as a named type because "drill settings" is what the session calls them.
+ */
+export type DrillSettings = UserSettings;
 
 /**
- * Both timings were checked by ear and left where they are. Phase 4's Settings
- * page takes ownership of all four of these.
+ * The fallback, for a session started before settings have hydrated and for
+ * `/dev/sound`. Both timings were checked by ear in Phase 3 and left alone.
  */
-export const DEFAULT_DRILL_SETTINGS: DrillSettings = {
-  instruments: ['piano', 'guitar-acoustic', 'guitar-electric', 'cello', 'flute'],
-  autoAdvance: true,
-  autoAdvanceMs: 1400,
-  cadenceGapMs: DEFAULT_CADENCE_GAP_SECONDS * 1000,
-};
+export const DEFAULT_DRILL_SETTINGS: DrillSettings = DEFAULT_USER_SETTINGS;
 
 interface StartOptions {
   level: number;
@@ -187,7 +175,10 @@ export const useDrillStore = create<DrillState>((set, getState) => {
     async start(options) {
       clearAutoAdvance();
       const store = getDataStore();
-      const settings = { ...DEFAULT_DRILL_SETTINGS, ...options.settings };
+      // The user's stored preferences are the baseline, not the hard-coded
+      // defaults — Settings owns these four now. `options.settings` still
+      // overrides, which is how Listen mode fixes an instrument.
+      const settings = { ...currentSettings(), ...options.settings };
       const seed = options.seed ?? randomSeed();
 
       set({

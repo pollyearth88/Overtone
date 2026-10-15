@@ -1,0 +1,351 @@
+'use client';
+
+/**
+ * The hub: who is signed in, and what that changes.
+ *
+ * Signing in is not just a boolean flipping. It swaps the app's `DataStore`
+ * from `LocalStore` to a `SyncedStore`, hands the settings store somewhere to
+ * push preferences, and decides whether to offer to merge this device's
+ * progress into the account. All of that is wiring between modules that
+ * otherwise do not know about each other, which is why it lives in one place
+ * rather than being spread across the screens that benefit from it.
+ *
+ * Driven by `onAuthStateChange` rather than a one-off `getSession()`. The
+ * listener fires `INITIAL_SESSION` immediately on subscribe, so it covers the
+ * first load as well as later sign-ins, token refreshes and — importantly —
+ * sign-ins that happened in *another tab*, which share the cookie.
+ *
+ * ## Two constraints that shaped this file
+ *
+ * **Do not `await` a Supabase call inside the `onAuthStateChange` callback.**
+ * supabase-js runs these callbacks while holding an internal lock, and an
+ * awaited call that needs the same lock deadlocks. The callback below only
+ * records the session; everything else happens in an effect keyed on the user
+ * id.
+ *
+ * **Per-user state is tagged with the user id it belongs to, not reset on
+ * sign-out.** The React Compiler lint rules reject calling `setState` in an
+ * effect body, which rules out the obvious `if (signedOut) { setProfile(null);
+ * … }`. Tagging is better anyway: a profile fetch that resolves after a
+ * sign-out is ignored because its id no longer matches, which the reset
+ * version would have got wrong.
+ */
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
+import { getLocalStore, setDataStore } from '@/lib/data/activeStore';
+import { collectLocal, hasOfferedMerge, isSnapshotEmpty, markMergeOffered } from '@/lib/data/merge';
+import { SupabaseStore } from '@/lib/data/SupabaseStore';
+import { SyncedStore, type SyncStatus } from '@/lib/data/SyncedStore';
+import { toProfile, type Profile } from '@/lib/auth/types';
+import { can, type Feature } from '@/lib/entitlements';
+import { setSettingsRemoteSink, useSettingsStore } from '@/lib/settings/store';
+import { serialiseUserSettings } from '@/lib/settings/types';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { isSupabaseConfigured } from '@/lib/supabase/env';
+
+/**
+ * - `loading` — waiting for the first auth event. Brief, but the UI must not
+ *   flash "Sign in" at someone who already is.
+ * - `unconfigured` — no Supabase project. A normal state: the app runs on
+ *   `LocalStore` and the account UI explains itself instead of erroring.
+ */
+export type AuthStatus = 'loading' | 'unconfigured' | 'signedOut' | 'signedIn';
+
+export type MergeState = 'idle' | 'merging' | 'done' | 'error';
+
+export interface AuthContextValue {
+  status: AuthStatus;
+  userId: string | null;
+  email: string | null;
+  profile: Profile | null;
+
+  /** True once signed in and a username has been claimed. */
+  ready: boolean;
+  /** Signed in but no username yet — the one genuinely gated state. */
+  needsUsername: boolean;
+
+  /** Local progress exists and has not yet been offered for merge. */
+  mergeAvailable: boolean;
+  dismissMerge(): void;
+  /** Runs the merge. Idempotent; safe to retry if it fails. */
+  mergeLocal(): Promise<void>;
+  mergeState: MergeState;
+  mergeError: string | null;
+
+  sync: SyncStatus | null;
+
+  signOut(): Promise<void>;
+  /** Re-read the profile — after claiming a username, say. */
+  refreshProfile(): Promise<void>;
+
+  can(feature: Feature): boolean;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+const IDLE_SYNC: SyncStatus = {
+  pending: 0,
+  flushing: false,
+  lastSyncedAt: null,
+  offline: false,
+};
+
+/** Everything that belongs to one signed-in user, tagged with their id. */
+interface UserState {
+  userId: string;
+  profile: Profile | null;
+  sync: SyncStatus | null;
+  store: SyncedStore | null;
+  mergeAvailable: boolean;
+  mergeState: MergeState;
+  mergeError: string | null;
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [status, setStatus] = useState<AuthStatus>(() =>
+    isSupabaseConfigured() ? 'loading' : 'unconfigured',
+  );
+  const [userId, setUserId] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+
+  // One tagged blob rather than six independent pieces. See the header: it is
+  // what lets a late-resolving fetch be discarded instead of writing itself
+  // over the next user's state.
+  const [userState, setUserState] = useState<UserState | null>(null);
+
+  const hydrateSettings = useSettingsStore((state) => state.hydrate);
+  const adoptRemoteSettings = useSettingsStore((state) => state.adoptRemote);
+
+  // Settings are read synchronously when a drill starts, so they have to be in
+  // memory before anything else. Independent of auth: they work signed out.
+  useEffect(() => {
+    hydrateSettings();
+  }, [hydrateSettings]);
+
+  // --- the auth subscription ---
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Record only. See the header note about the internal lock.
+      setUserId(session?.user.id ?? null);
+      setEmail(session?.user.email ?? null);
+      setStatus(session ? 'signedIn' : 'signedOut');
+    });
+
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  // --- everything that follows from having a user ---
+
+  useEffect(() => {
+    // Signed out: the previous run's cleanup has already handed the app back
+    // to LocalStore, and `userState` is ignored because its id no longer
+    // matches. Nothing to do.
+    if (userId === null) return;
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    let cancelled = false;
+
+    const remote = new SupabaseStore({ client: supabase, userId });
+    const local = getLocalStore();
+    const synced = new SyncedStore({ remote, local });
+
+    /** Update this user's state, ignoring the write if they are gone. */
+    const patch = (changes: Partial<UserState>) => {
+      if (cancelled) return;
+      setUserState((current) =>
+        current?.userId === userId ? { ...current, ...changes } : current,
+      );
+    };
+
+    // Subscribe before `start()`, so the first status emit is not missed.
+    const unsubscribe = synced.subscribe((next) => patch({ sync: next }));
+
+    // Installed before the profile arrives, so an answer given during that
+    // round trip still reaches the server rather than only the mirror.
+    setDataStore(synced);
+    setSettingsRemoteSink((settings) =>
+      remote.saveProfileSettings(serialiseUserSettings(settings)),
+    );
+
+    const load = async () => {
+      // Seeds this user's slot. In a callback, not the effect body — see the
+      // header note about the lint rule.
+      if (cancelled) return;
+      setUserState({
+        userId,
+        profile: null,
+        sync: synced.status(),
+        store: synced,
+        mergeAvailable: false,
+        mergeState: 'idle',
+        mergeError: null,
+      });
+
+      synced.start();
+
+      try {
+        const row = await remote.getProfileRow();
+        if (cancelled) return;
+
+        if (row) {
+          const profile = toProfile(row);
+          patch({ profile });
+          // The server is the shared truth across devices, so it wins — except
+          // when it has never stored any, which is what lets a first sign-in
+          // carry this device's preferences up instead of wiping them.
+          adoptRemoteSettings(profile.settings);
+        }
+
+        // Offer the merge only when there is something to merge and we have
+        // not already asked on this device.
+        if (!hasOfferedMerge(userId)) {
+          const snapshot = await collectLocal(local);
+          if (!isSnapshotEmpty(snapshot)) patch({ mergeAvailable: true });
+        }
+      } catch {
+        // A failed profile read must not block the app. The store is already
+        // installed, answers are already being recorded, and `refreshProfile`
+        // is available to try again.
+      }
+    };
+
+    void load();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      synced.stop();
+      setDataStore(null);
+      setSettingsRemoteSink(null);
+    };
+  }, [userId, adoptRemoteSettings]);
+
+  // Only this user's state counts. A blob left over from the previous account
+  // — or from a fetch that resolved after they signed out — reads as absent.
+  const current = userState?.userId === userId ? userState : null;
+  const profile = current?.profile ?? null;
+  const store = current?.store ?? null;
+
+  const refreshProfile = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || userId === null) return;
+
+    const remote = new SupabaseStore({ client: supabase, userId });
+    const row = await remote.getProfileRow();
+    if (!row) return;
+
+    const next = toProfile(row);
+    setUserState((state) => (state?.userId === userId ? { ...state, profile: next } : state));
+  }, [userId]);
+
+  const signOut = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
+    // One last attempt to land anything queued. If the network is down the
+    // queue stays on disk keyed by user id, and goes out next time they sign
+    // in on this device.
+    await store?.flush().catch(() => undefined);
+    await supabase.auth.signOut();
+  }, [store]);
+
+  const dismissMerge = useCallback(() => {
+    if (userId === null) return;
+    markMergeOffered(userId);
+    setUserState((state) =>
+      state?.userId === userId ? { ...state, mergeAvailable: false } : state,
+    );
+  }, [userId]);
+
+  const mergeLocal = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || userId === null) return;
+
+    const update = (changes: Partial<UserState>) =>
+      setUserState((state) => (state?.userId === userId ? { ...state, ...changes } : state));
+
+    update({ mergeState: 'merging', mergeError: null });
+
+    try {
+      // Imported on demand: the merge is a few hundred lines that only matter
+      // in the seconds after a first sign-in, and nothing else needs them.
+      const { mergeLocalIntoAccount } = await import('@/lib/data/merge');
+      await mergeLocalIntoAccount({
+        local: getLocalStore(),
+        remote: new SupabaseStore({ client: supabase, userId }),
+      });
+
+      markMergeOffered(userId);
+      update({ mergeState: 'done', mergeAvailable: false });
+    } catch (cause) {
+      // Left offerable on purpose: the merge is idempotent, so retrying is
+      // safe and is the obvious thing for the user to want.
+      update({
+        mergeState: 'error',
+        mergeError: cause instanceof Error ? cause.message : String(cause),
+      });
+    }
+  }, [userId]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      status,
+      userId,
+      email,
+      profile,
+      ready: status === 'signedIn' && profile !== null && profile.username !== null,
+      needsUsername: status === 'signedIn' && profile !== null && profile.username === null,
+      mergeAvailable: current?.mergeAvailable ?? false,
+      dismissMerge,
+      mergeLocal,
+      mergeState: current?.mergeState ?? 'idle',
+      mergeError: current?.mergeError ?? null,
+      sync: status === 'signedIn' ? (current?.sync ?? IDLE_SYNC) : null,
+      signOut,
+      refreshProfile,
+      // Entitlements read the plan off the profile. Signed out is `free`, which
+      // in v1 is everything.
+      can: (feature) => can(profile ? { plan: profile.plan } : null, feature),
+    }),
+    [status, userId, email, profile, current, dismissMerge, mergeLocal, signOut, refreshProfile],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+const FALLBACK: AuthContextValue = {
+  status: 'unconfigured',
+  userId: null,
+  email: null,
+  profile: null,
+  ready: false,
+  needsUsername: false,
+  mergeAvailable: false,
+  dismissMerge: () => undefined,
+  mergeLocal: async () => undefined,
+  mergeState: 'idle',
+  mergeError: null,
+  sync: null,
+  signOut: async () => undefined,
+  refreshProfile: async () => undefined,
+  can: (feature) => can(null, feature),
+};
+
+/**
+ * Auth state.
+ *
+ * Returns a signed-out value rather than throwing when there is no provider,
+ * so a component can be rendered in a test, or on a page outside the shell,
+ * without one. Signed-out is the app's normal, fully-working state, so it is
+ * the right default.
+ */
+export function useAuth(): AuthContextValue {
+  return useContext(AuthContext) ?? FALLBACK;
+}

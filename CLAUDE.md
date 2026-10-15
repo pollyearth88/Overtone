@@ -11,10 +11,13 @@ the short version. `docs/DESIGN.md` is the design system.
 ## Stack
 
 - **App:** Next.js 16 (App Router) + TypeScript, pnpm, Tailwind CSS v4, `next-themes`.
-- **State:** Zustand (live session). TanStack Query (server data) _not yet installed_ — Phase 4.
+- **State:** Zustand (live session, settings). TanStack Query is named in the
+  spec but still **not installed** — see the Phase 4 decision in `PLAN.md`.
 - **Audio:** Tone.js `Sampler` per instrument, real samples, lazy-loaded, SW-cached.
 - **Music logic:** `tonal`; all generation pure + seeded (same seed = same questions).
-- **Backend:** Supabase (Auth + Postgres with RLS + Edge Functions).
+- **Backend:** Supabase (Auth + Postgres with RLS + Edge Functions). Project ref
+  `qgvssjtqlgrkwzqtxxdi`; `supabase/README.md` has the dashboard settings that
+  are not expressible as SQL.
 - **Testing:** Vitest (logic + components), Playwright (flows, Phase 8).
 - **Quality:** ESLint flat config + Prettier; GitHub Actions on every push.
 
@@ -37,6 +40,18 @@ pnpm samples:check  # report any manifest sample missing from public/samples
 pnpm tonal:check    # diagnose the tonal packaging problem (see Gotchas)
 ```
 
+Database (details and dashboard settings in `supabase/README.md`):
+
+```bash
+pnpm db:link        # one-off: link the CLI to the hosted project
+pnpm db:push        # apply pending migrations to the linked project
+pnpm db:reset       # rebuild the LOCAL database from migrations + seed.sql
+pnpm db:test        # pgTAP RLS tests (needs the local stack / Docker)
+pnpm db:lint        # supabase db lint
+pnpm db:types       # regenerate src/lib/supabase/database.types.ts
+pnpm rls:check      # end-to-end RLS proof with two real users
+```
+
 `/dev/sound` is a hidden bench for auditioning the audio engine — instruments,
 cadences, degrees, chords, noise bursts and a real generated question. Not linked
 from the app, `noindex`, but left reachable on deploys so it can be checked on a
@@ -56,13 +71,25 @@ src/
   lib/rng.ts      seeded RNG (mulberry32) — generators never touch Math.random
   lib/learning/   adaptive.ts, leitner.ts, mastery.ts, progress.ts (composes them)
   lib/session/    drillStore.ts — the live Zustand session
-  lib/data/       DataStore interface + LocalStore (IndexedDB); SupabaseStore in Phase 4
+  lib/data/       DataStore interface; LocalStore (IndexedDB), SupabaseStore,
+                  SyncedStore (mirror + offline queue), SyncQueue, merge.ts,
+                  activeStore.ts (which store is live)
+  lib/supabase/   env.ts (config or null), client.ts (browser), server.ts (RSC),
+                  database.types.ts (GENERATED — pnpm db:types)
+  lib/auth/       types.ts (Profile, username rules), redirects.ts (open-redirect guard)
+  lib/settings/   types.ts + store.ts — the four drill preferences
+  lib/entitlements.ts  can(user, feature)
   lib/midi/       Web MIDI input
   lib/mock/       Phase-1 placeholder data — delete as real data lands
-supabase/         migrations, seed, edge functions
+  proxy.ts        session refresh on every request (Next 16's middleware)
+  components/auth/     AuthProvider, SignInForm, UsernamePicker, UsernameGate,
+                       MergePrompt, FeatureGate
+supabase/         config.toml, migrations, tests (pgTAP), templates, seed.sql,
+                  README.md (dashboard settings that are not SQL)
 public/samples/   instrument samples, one folder per instrument
 docs/             SPEC.md (the plan), DESIGN.md (tokens), CREDITS.md (sample licences)
-scripts/          check-contrast.mjs, fetch-samples.mjs, check-tonal-resolution.mjs
+scripts/          check-contrast.mjs, fetch-samples.mjs, check-tonal-resolution.mjs,
+                  check-rls.mjs
 ```
 
 ## Design tokens
@@ -167,6 +194,63 @@ labels, levels, timers, scores, chips. Shape: `rounded-card` 20px,
 - `LocalStore` is key/value, so every write is read-modify-write serialised
   through `mutate()`. Answers are capped at 5000, oldest dropped.
 
+### Phase 4 gotchas
+
+- **`middleware.ts` is `proxy.ts` in Next 16**, exporting `proxy` rather than
+  `middleware`. The old name still works but warns on every build. `proxy`
+  always runs on the Node runtime and that is not configurable. Nearly all
+  Supabase documentation still says "middleware" — the mapping is one rename.
+- **The app must work with no Supabase project at all.** `isSupabaseConfigured()`
+  gates every entry point and the app falls back to `LocalStore`; CI builds
+  without secrets. Do not make env vars required.
+- **`revoke execute … from public` is not enough on Supabase.** A stock project
+  ships `alter default privileges … grant execute on functions to anon,
+authenticated, service_role`, so a new function arrives with four grants.
+  Revoke from `public, anon, authenticated`, then grant back deliberately.
+- **RLS policies must not reference each other.** `challenges` selecting via
+  `challenge_results` while `challenge_results` selected via `challenges` is
+  infinite recursion (42P17) on any read. A `SECURITY DEFINER` predicate breaks
+  the cycle, because a definer function does not re-enter RLS.
+- **A read or UPDATE with no matching policy does not raise** — RLS filters the
+  rows and the statement succeeds touching nothing. Only INSERT (and UPDATE's
+  `WITH CHECK`) raise 42501. So "cannot read" is asserted as a row count of
+  zero. `anon` holds table-level SELECT on everything via default privileges;
+  what stops it reading `answers` is the absence of an anon policy.
+- **`skill_progress.level` can exceed `highest_unlocked_level`.** Any level can
+  be opened at any time and doing so does not earn it. A CHECK asserting
+  otherwise was added and removed in this phase.
+- **Ids for sessions and answers are minted on the client**, by `SyncedStore`,
+  so the local mirror and the server hold the _same_ row. Every `SupabaseStore`
+  write therefore has a `put*` form taking a complete record, which is also
+  what the queue replays and what the merge uses.
+- **Transport failure vs rejection** is the axis `SyncedStore` turns on. A
+  thrown `TypeError` is `fetch` failing → queue it, fall back to the mirror. A
+  `SupabaseStoreError` is the server refusing → rethrow, because retrying
+  forever is worse. Queue entries get 5 attempts before being dropped (and
+  logged), since a 5xx looks like a rejection but is transient.
+- **While anything is queued, reads come from the mirror**, not the server. The
+  adaptive window would otherwise get a short count and could unlock a choice
+  off the back of answers the server has not seen.
+- **`SyncQueue` has its own IndexedDB database.** `LocalStore.clear()` calls
+  idb-keyval's `clear()`, which empties the whole default database — a shared
+  one would mean "reset my progress" silently discarding unsynced answers.
+- **The merge is idempotent via what was actually inserted.** `putAnswers`
+  upserts with `ignoreDuplicates` and returns only new rows; those give the
+  exact per-item `seen`/`correct` delta. Summing both sides would double-count,
+  taking the max would discard a device's practice.
+- **Do not `await` a Supabase call inside `onAuthStateChange`.** supabase-js
+  holds an internal lock during the callback and an awaited call wanting the
+  same lock deadlocks. `AuthProvider` only records the session there.
+- The React Compiler lint rule also forbids `setState` in an effect _body_ (not
+  just the mount guard). `AuthProvider` tags per-user state with the user id and
+  `UsernamePicker` derives availability during render instead.
+- **`profiles.username` starts null** and `claim_username()` is the only writer.
+  The trigger cannot know what name the user wants, and deriving one from the
+  email would publish its local part publicly.
+- `?next=` is funnelled through `safeNextPath()`. An auth callback that
+  redirects anywhere is a phishing primitive; `//evil.example` passes a naive
+  `startsWith('/')` check.
+
 ## Phase status
 
 - [x] **Phase 1 — Foundation.** Scaffold, design tokens, base UI, app shell, Home
@@ -177,8 +261,13 @@ labels, levels, timers, scores, chips. Shape: `rounded-card` 20px,
 - [x] **Phase 3 — The core scale-degree drill.** First point the app is actually
       usable: generator, learning engine (adaptive choices, Leitner, level tests),
       drill screen, feedback, session summary, Listen mode, Learn tab, `LocalStore`.
-- [ ] **Phase 4 — Accounts and synced progress.** Supabase migrations + RLS, auth,
-      `SupabaseStore`, local→account merge, offline queue, `can()`, Settings.
+- [x] **Phase 4 — Accounts and synced progress.** Six migrations covering all
+      eleven tables with RLS, proved two ways (pgTAP + a two-user run through
+      PostgREST); magic-link and Google auth on `@supabase/ssr` with a username
+      gate and a DB trigger for the profile row; `SupabaseStore` behind the same
+      `DataStore` interface, wrapped by `SyncedStore` (local mirror + offline
+      queue); an idempotent local→account merge; `can(user, feature)`; and a
+      real Settings page.
 - [ ] **Phase 5 — Other modes + instruments.** Intervals, chords, progressions,
       dictation; SVG Piano and Fretboard; mixed review.
 - [ ] **Phase 6 — Placement test, daily challenge, streaks.** Onboarding, adaptive

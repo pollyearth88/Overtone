@@ -146,18 +146,134 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 - [ ] The shortcut badges assume a physical keyboard. On touch they are noise —
       worth hiding below `sm:` alongside the hint line once there is a view on
       how it actually looks on a phone.
-- [ ] `DEFAULT_DRILL_SETTINGS` hard-codes all five instruments, `autoAdvance`,
+- [x] `DEFAULT_DRILL_SETTINGS` hard-codes all five instruments, `autoAdvance`,
       `autoAdvanceMs` and `cadenceGapMs`. Phase 4's Settings page should own all
-      four.
+      four. — done: `lib/settings` owns them, `DrillSettings` is now an alias
+      for `UserSettings`, and `drillStore.start()` reads the stored values.
 - [ ] `unlockedChoices` is stored per _mode_, not per level, so leaving a level
       and returning resets it to that level's starter count. Harmless now that
-      the starter carries forward, but per-level storage would be more honest —
-      and the spec's `skill_progress.unlocked_choices` column is already `json`.
+      the starter carries forward, but per-level storage would be more honest.
+      The column is `jsonb` holding a bare number, chosen precisely so that
+      change needs no migration.
 - [ ] Streak, daily challenge and friend-challenge rows on Home are still mock
-      (`src/lib/mock/home.ts`) — Phases 6 and 7.
+      (`src/lib/mock/home.ts`) — Phases 6 and 7. The `streaks`,
+      `daily_challenges` and `daily_results` tables now exist and are empty.
 - [ ] `levelProgress` caps at 70% until the level test is passed. Worth a look
       once there is real usage: it may read as "stuck" to someone who has
       unlocked every choice.
+
+## Phase 4 — Accounts and synced progress (done)
+
+### Database
+
+- [x] Supabase CLI as a devDependency (`pnpm db:*` scripts), `supabase/` folder
+      with `config.toml`, `seed.sql` and a magic-link email template
+- [x] Migrations for all eleven spec tables with enums
+      (`mode_id`, `session_kind`, `user_plan`, `friendship_status`) and indexes
+      matching the real queries — the adaptive window, due items, session
+      answers, leaderboard order
+- [x] `handle_new_user()` trigger creates the profile row; `username` is left
+      null rather than derived from the email
+- [x] `claim_username()`, `username_available()`, `delete_account()`,
+      `challenge_by_id()` — all `SECURITY DEFINER` with `search_path = ''`
+- [x] RLS on every table: own rows only; `daily_challenges` public;
+      `challenges` by-id through the RPC. `answers` and `daily_results` have no
+      UPDATE policy at all
+- [x] `supabase/README.md` — commands, the three corrective migrations and what
+      each one got wrong, and the dashboard settings that are not SQL
+- [x] Generated `src/lib/supabase/database.types.ts` (`pnpm db:types`)
+
+### Three real bugs found and fixed while verifying
+
+- [x] `revoke execute … from public` left `anon=X` in place, because Supabase's
+      default privileges grant EXECUTE to anon/authenticated/service_role on
+      every new function. Caught by `get_advisors`; fixed in
+      `…_harden_function_grants.sql`
+- [x] The `challenges` and `challenge_results` SELECT policies referenced each
+      other — infinite recursion (42P17) on any read of `challenges`. Fixed
+      with `SECURITY DEFINER` predicates in
+      `…_fix_challenge_policy_recursion.sql`
+- [x] A `check (level <= highest_unlocked_level)` on `skill_progress` was
+      simply wrong: any level can be opened at any time and doing so does not
+      earn it, so the first write after exploring ahead would have been
+      rejected — mid-session, on a write the drill swallows. Dropped in
+      `…_drop_level_within_unlocked_check.sql`
+
+### Proof that one user cannot read another's answers
+
+- [x] `supabase/tests/rls_isolation_test.sql` — pgTAP, 50-odd assertions,
+      including the delete-account cascades. Runs on the local stack with no
+      credentials
+- [x] `scripts/check-rls.mjs` (`pnpm rls:check`) — creates two real users,
+      signs each in, and tries every cross-user read and write through
+      PostgREST with real JWTs. Deletes both users afterwards, including on
+      failure. Needs the service-role key from `.env.supabase.local`
+- [x] **Both proofs run and pass against the hosted project.** The pgTAP
+      fixture and assertions were run directly as SQL — 37 assertions, all
+      passing, inside a transaction that rolled back cleanly. Then
+      `pnpm rls:check` with two real users over HTTPS — **42 assertions, all
+      passing**, and both users removed afterwards (`auth.users` back to 0).
+
+### Auth
+
+- [x] `@supabase/ssr` browser and server clients; `proxy.ts` refreshes the
+      session on every request (Next 16's rename of `middleware.ts`)
+- [x] `/auth/sign-in` — magic link and Google, no passwords
+- [x] `/auth/callback` (`?code=`, OAuth and PKCE) and `/auth/confirm`
+      (`?token_hash=`, our own email template). Both exist so sign-in works
+      whether or not the template has been updated
+- [x] `/auth/username` + `UsernameGate` — 3–20 characters, unique, debounced
+      availability check, claimed through the RPC
+- [x] `AuthProvider` — the one place that knows signing in swaps the store,
+      wires settings to the profile, and offers the merge
+- [x] `safeNextPath()` closes the open redirect in `?next=`
+
+### Data layer
+
+- [x] `SupabaseStore` implements the same `DataStore`; every write has a `put*`
+      form taking a complete record
+- [x] `SyncedStore` — writes through to a `LocalStore` mirror, queues on
+      transport failure, flushes on `online` and `visibilitychange`, rethrows a
+      server rejection rather than retrying it forever
+- [x] `SyncQueue` on its own IndexedDB database, keyed per user, FIFO, capped
+- [x] `merge.ts` — idempotent union merge; counters advance by exactly the
+      answers that were actually inserted
+- [x] `MergePrompt` offers it once per account per device; declining deletes
+      nothing
+- [x] `activeStore.ts` — `getDataStore()` moved out of `LocalStore.ts`
+
+### Entitlements and Settings
+
+- [x] `can(user, feature)` reading `profiles.plan`, with a complete
+      `FEATURE_PLAN` table (everything `free` in v1)
+- [x] `FeatureGate` at the drill and listen entry points
+- [x] Settings: account + sync state + sign out, auto-advance and its timing,
+      cadence gap, instruments allowed in drills, theme, reset progress, delete
+      account (both behind a typed confirmation)
+
+### Tests
+
+- [x] 157 new tests (715 total, 32 files): entitlements, settings parsing and
+      store, username rules, the open-redirect guard, the queue, `SyncedStore`'s
+      offline/flush/refusal paths, and the merge — including "running it twice
+      changes nothing", which is the one that matters
+- [x] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` all clean
+
+### Carried into Phase 5
+
+- [ ] Sign-in has not been exercised end to end by a human: the magic-link
+      template and the Google provider are dashboard settings, and neither is
+      covered by a test. `supabase/README.md` lists what to set.
+- [ ] `pnpm db:test` has never been run — it needs Docker for the local stack.
+      The same assertions were verified directly against the hosted project
+      instead.
+- [ ] The merge's "further along" rule for two devices at different levels is
+      defensible but untested against real parallel use.
+- [ ] `profiles.hide_from_leaderboards` and the `friendships` /
+      `challenge_results` tables exist but nothing reads them yet — Phase 7.
+- [ ] `sessions.score` stays null until Phase 6 computes it server-side.
+- [ ] `AccountSetting` shows the sync state, but there is no way to force a
+      flush from the UI. Probably fine; worth a button if it ever matters.
 
 ## Carried over / nice to have
 

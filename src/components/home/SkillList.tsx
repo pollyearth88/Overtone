@@ -5,7 +5,7 @@ import Link from 'next/link';
 
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ChevronRightIcon, LockIcon } from '@/components/ui/icons';
-import { getDataStore } from '@/lib/data/LocalStore';
+import { getDataStore } from '@/lib/data/activeStore';
 import { ADAPTIVE_WINDOW, adaptiveReadiness } from '@/lib/learning/adaptive';
 import { levelProgress } from '@/lib/learning/mastery';
 import { isLevelMastered, newSkillProgress } from '@/lib/learning/progress';

@@ -1,22 +1,30 @@
-import { Card } from '@/components/ui/Card';
+import type { Metadata } from 'next';
+
+import { AccountSetting } from '@/components/settings/AccountSetting';
+import { DeleteAccount } from '@/components/settings/DeleteAccount';
+import { DrillSettings } from '@/components/settings/DrillSettings';
 import { ThemeSetting } from '@/components/settings/ThemeSetting';
+
+export const metadata: Metadata = {
+  title: 'Settings — Overtone',
+};
 
 export default function SettingsPage() {
   return (
     <main id="main" className="pt-2">
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-      <p className="text-muted mt-1 text-sm">Appearance now; account and drills come later.</p>
+      <p className="text-muted mt-1 text-sm">Your account, how drills behave, and appearance.</p>
 
       <div className="mt-5 flex flex-col gap-4">
+        <AccountSetting />
+        <DrillSettings />
         <ThemeSetting />
-
-        <Card>
-          <p className="text-muted font-mono text-xs tracking-wide uppercase">Coming in Phase 4</p>
-          <p className="mt-2 text-sm">
-            Account, sign out, auto-advance, instruments allowed in drills, and delete account.
-          </p>
-        </Card>
+        <DeleteAccount />
       </div>
+
+      <p className="text-muted mt-6 text-xs">
+        The placement test, daily reminders and leaderboard privacy arrive with Phases 6 and 7.
+      </p>
     </main>
   );
 }

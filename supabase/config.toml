@@ -1,0 +1,86 @@
+# Supabase CLI configuration. Only affects the *local* stack
+# (`supabase start`) and the `supabase link` target — the hosted project's own
+# settings live in the dashboard, and are listed in supabase/README.md.
+
+project_id = "overtone"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+# `extensions` is on the path so gen_random_uuid() resolves from SQL run
+# through the API, as it does on the hosted project.
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+# Match the hosted project (Postgres 17), or migrations can pass locally and
+# fail on deploy.
+major_version = 17
+
+[db.pooler]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+# Inbucket catches outbound mail locally, which is where the magic links land
+# when testing sign-in against the local stack: http://127.0.0.1:54324
+[inbucket]
+enabled = true
+port = 54324
+
+[storage]
+# No user uploads yet. Avatars are initials; samples are static files in
+# public/samples. Turning this off keeps `supabase start` quick.
+enabled = false
+
+[realtime]
+# Nothing subscribes yet. Phase 7's live leaderboards may want it.
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+# Every URL the auth service is allowed to redirect back to. Anything not
+# listed here is silently rewritten to site_url, which looks like a broken
+# magic link. The hosted project needs the same list plus the Vercel domains.
+additional_redirect_urls = [
+  "http://127.0.0.1:3000/auth/callback",
+  "http://127.0.0.1:3000/auth/confirm",
+  "http://localhost:3000/auth/callback",
+  "http://localhost:3000/auth/confirm",
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+# Magic links are the only email flow, and a magic link *is* the confirmation.
+enable_confirmations = false
+secure_password_change = false
+
+# The magic-link template. `{{ .TokenHash }}` rather than the default
+# `{{ .ConfirmationURL }}`: it sends the user to our own /auth/confirm route,
+# which exchanges the hash for a cookie session server-side. The default lands
+# on Supabase's /verify endpoint, which cannot set our cookies.
+# The hosted project needs the matching change under
+# Authentication → Emails → Magic Link.
+[auth.email.template.magic_link]
+subject = "Your Overtone sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.external.google]
+# Flip to true once the client id and secret are in the environment. The hosted
+# project is configured in the dashboard instead; see supabase/README.md.
+enabled = false
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+redirect_uri = "http://127.0.0.1:54321/auth/v1/callback"

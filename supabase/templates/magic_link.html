@@ -1,0 +1,19 @@
+<!--
+  Magic-link email. The link points at our own /auth/confirm route carrying
+  `token_hash`, not at Supabase's /auth/v1/verify endpoint — only our own route
+  can set the cookies @supabase/ssr reads on the server.
+
+  `{{ .SiteURL }}` and `{{ .TokenHash }}` are substituted by the auth service.
+  Keep `type=magiclink`: /auth/confirm passes it straight to verifyOtp().
+-->
+<p>Hi,</p>
+
+<p>Here is your sign-in link for Overtone. It works once, and expires in an hour.</p>
+
+<p>
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink">
+    Sign in to Overtone
+  </a>
+</p>
+
+<p>If you did not ask for this, you can ignore it — nobody can sign in without the link.</p>

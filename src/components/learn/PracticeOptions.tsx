@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { PlayIcon, TargetIcon } from '@/components/ui/icons';
-import { getDataStore } from '@/lib/data/LocalStore';
+import { getDataStore } from '@/lib/data/activeStore';
 import { newSkillProgress } from '@/lib/learning/progress';
 import { PRACTICE_QUESTION_COUNT, LEVEL_TEST_QUESTION_COUNT } from '@/lib/learning/mastery';
 import { scaleDegreesGenerator } from '@/lib/modes/scaleDegrees';

@@ -13,6 +13,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "contrast": "node scripts/check-contrast.mjs",
+    "db:link": "supabase link --project-ref qgvssjtqlgrkwzqtxxdi",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:push": "supabase db push",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "db:lint": "supabase db lint --level warning",
+    "db:types": "supabase gen types typescript --linked --schema public > src/lib/supabase/database.types.ts",
+    "rls:check": "node scripts/check-rls.mjs",
     "samples": "node scripts/fetch-samples.mjs",
     "samples:check": "node scripts/fetch-samples.mjs --check",
     "tonal:check": "node scripts/check-tonal-resolution.mjs",
@@ -20,6 +29,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.117.3",
     "clsx": "^2.1.1",
     "idb-keyval": "^6.3.0",
     "next": "^16.4.0",
@@ -47,6 +58,7 @@
     "jsdom": "^30.1.2",
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "supabase": "^2.120.0",
     "tailwindcss": "^4.3.3",
     "typescript": "5.9.3",
     "vitest": "^5.0.3"
