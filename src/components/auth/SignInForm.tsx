@@ -93,6 +93,19 @@ export function SignInForm({ next: requestedNext, error: initialError }: SignInF
     return url.toString();
   };
 
+  /**
+   * The magic link's destination. **Must carry no query string**: the email
+   * template appends `?token_hash=…`, and a `next` here would make that a
+   * second `?`.
+   *
+   * So a magic link always lands on the default page rather than on whatever
+   * the user was heading for. That is the normal trade for email sign-in — the
+   * link is often opened in a different browser than it was requested from, so
+   * a carried-over destination is only sometimes meaningful anyway. OAuth
+   * keeps `next`, because that round trip stays in one browser.
+   */
+  const magicLinkUrl = () => new URL('/auth/confirm', window.location.origin).toString();
+
   const sendMagicLink = async (event: React.FormEvent) => {
     event.preventDefault();
 
@@ -109,7 +122,10 @@ export function SignInForm({ next: requestedNext, error: initialError }: SignInF
 
     const { error } = await supabase.auth.signInWithOtp({
       email: address,
-      options: { emailRedirectTo: callbackUrl('/auth/confirm') },
+      // Becomes `{{ .RedirectTo }}` in the email template, which is what sends
+      // the link back to the origin it was requested from rather than to the
+      // project's single Site URL.
+      options: { emailRedirectTo: magicLinkUrl() },
     });
 
     setState(

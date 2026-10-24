@@ -135,11 +135,11 @@ https://<your-vercel-domain>/**        ← covers preview deployments
 
 ### 2. Magic link template — Authentication → Emails → Magic Link
 
-Replace the default body with `supabase/templates/magic_link.html`. The key
-line:
+Replace the default body with `supabase/templates/magic_link.html`, and set the
+subject to "Your Overtone sign-in link". The key line:
 
 ```html
-<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink"></a>
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=magiclink"></a>
 ```
 
 The stock template uses `{{ .ConfirmationURL }}`, which points at Supabase's own
@@ -148,8 +148,20 @@ our domain, so the server half of the app would still see a signed-out visitor.
 `/auth/confirm` calls `verifyOtp()` and writes the cookies through
 `@supabase/ssr`.
 
-**`/auth/callback` handles the `?code=` form as well**, so sign-in works whether
-or not this change has been made. Google OAuth always uses `/auth/callback`.
+**`{{ .RedirectTo }}`, not `{{ .SiteURL }}`.** `SiteURL` is the project's one
+Site URL, so every link would go to the same origin — sign in from localhost
+and you get emailed a production link. `RedirectTo` is the `emailRedirectTo`
+that `SignInForm.tsx` passed, which is always exactly `<origin>/auth/confirm`
+with no query string (the template appends `?token_hash=`).
+
+**This depends on the redirect allow list above.** An origin that is not
+listed makes `RedirectTo` fall back to the bare Site URL — no `/auth/confirm`
+path — and the emailed link lands on the home page with an unused token.
+
+**Without this template, magic links do not sign you in.** The stock link
+returns to `/auth/confirm?code=…`, and `/auth/confirm` only reads
+`token_hash`. `/auth/callback` is the route that handles `?code=`; Google OAuth
+always uses it.
 
 ### 3. Google sign-in — Authentication → Providers → Google
 

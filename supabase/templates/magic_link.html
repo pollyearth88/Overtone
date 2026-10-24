@@ -1,9 +1,25 @@
 <!--
-  Magic-link email. The link points at our own /auth/confirm route carrying
-  `token_hash`, not at Supabase's /auth/v1/verify endpoint — only our own route
-  can set the cookies @supabase/ssr reads on the server.
+  Magic-link email.
 
-  `{{ .SiteURL }}` and `{{ .TokenHash }}` are substituted by the auth service.
+  The link points at our own /auth/confirm route carrying `token_hash`, not at
+  Supabase's /auth/v1/verify endpoint — only our own route can set the cookies
+  @supabase/ssr reads on the server.
+
+  ## Why {{ .RedirectTo }} and not {{ .SiteURL }}
+
+  `{{ .SiteURL }}` is the single Site URL configured on the project, so a
+  template built on it sends *every* magic link to the same origin. With one
+  project serving localhost, Vercel previews and production, that means
+  signing in from localhost would email you a production link.
+
+  `{{ .RedirectTo }}` is the `emailRedirectTo` the client passed, so the link
+  comes back to whichever origin asked for it. Supabase still checks it against
+  the project's redirect allow list, so this is not a way to redirect anywhere.
+
+  This requires `emailRedirectTo` to be exactly `<origin>/auth/confirm` with no
+  query string of its own — otherwise appending `?token_hash=` would produce a
+  second `?`. SignInForm.tsx is written to guarantee that, and says so.
+
   Keep `type=magiclink`: /auth/confirm passes it straight to verifyOtp().
 -->
 <p>Hi,</p>
@@ -11,9 +27,7 @@
 <p>Here is your sign-in link for Overtone. It works once, and expires in an hour.</p>
 
 <p>
-  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink">
-    Sign in to Overtone
-  </a>
+  <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=magiclink"> Sign in to Overtone </a>
 </p>
 
 <p>If you did not ask for this, you can ignore it — nobody can sign in without the link.</p>
