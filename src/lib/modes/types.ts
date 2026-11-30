@@ -27,6 +27,32 @@ export const MODE_IDS = [
 
 export type ModeId = (typeof MODE_IDS)[number];
 
+/**
+ * Modes that store sessions and answers but have no generator, no level
+ * ladder and no skill progress. Kept out of `MODE_IDS` because everything that
+ * iterates "every mode" — the Learn ladder, Home's skills, mixed review — means
+ * the ear-training modes.
+ *
+ * `chord-flashcards` is **self-graded**: the user plays a triad on their own
+ * instrument and says whether they got it. Nothing checks the answer, so its
+ * results must never reach a leaderboard, the daily challenge or a friend
+ * challenge. The database enforces the last two (see the `chord_flashcards`
+ * migrations); `isRankedMode` is what Phase 6/7 code should filter with.
+ */
+export const SELF_GRADED_MODE_IDS = ['chord-flashcards'] as const;
+
+export type SelfGradedModeId = (typeof SELF_GRADED_MODE_IDS)[number];
+
+/** Every mode the data layer can hold. Mirrors the `mode_id` enum in Postgres. */
+export const RECORDED_MODE_IDS = [...MODE_IDS, ...SELF_GRADED_MODE_IDS] as const;
+
+export type RecordedModeId = (typeof RECORDED_MODE_IDS)[number];
+
+/** False for self-graded modes, whose scores are the user's own word. */
+export function isRankedMode(mode: RecordedModeId): mode is ModeId {
+  return (MODE_IDS as readonly string[]).includes(mode);
+}
+
 /** What a session is for. Tests show no feedback and gate the next level. */
 export type SessionKind = 'practice' | 'test' | 'daily' | 'challenge' | 'placement' | 'listen';
 

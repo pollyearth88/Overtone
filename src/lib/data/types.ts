@@ -10,7 +10,7 @@
  */
 
 import type { InstrumentId } from '../audio/instruments';
-import type { ModeId, SessionKind } from '../modes/types';
+import type { RecordedModeId, SessionKind } from '../modes/types';
 
 /** Leitner box, 1 (soonest) to 5 (furthest out). */
 export type LeitnerBox = 1 | 2 | 3 | 4 | 5;
@@ -24,7 +24,7 @@ export type LeitnerBox = 1 | 2 | 3 | 4 | 5;
 export interface AnswerRecord {
   id: string;
   sessionId: string;
-  mode: ModeId;
+  mode: RecordedModeId;
   level: number;
   itemKey: string;
   /** The choice the user made. Equal to `correctId` when they were right. */
@@ -43,7 +43,7 @@ export interface AnswerRecord {
 /** One practice run, test, game or listen session. */
 export interface SessionRecord {
   id: string;
-  mode: ModeId;
+  mode: RecordedModeId;
   level: number;
   kind: SessionKind;
   /** Stored so the exact question set can be replayed. */
@@ -63,7 +63,7 @@ export interface SessionRecord {
 
 /** Spaced-review state for one item, keyed by `mode` + `itemKey`. */
 export interface ItemStat {
-  mode: ModeId;
+  mode: RecordedModeId;
   itemKey: string;
   box: LeitnerBox;
   /** When this item becomes eligible to come back. */
@@ -75,7 +75,7 @@ export interface ItemStat {
 
 /** Where the user is in one mode's ladder. */
 export interface SkillProgress {
-  mode: ModeId;
+  mode: RecordedModeId;
   /** The level currently being practised. */
   level: number;
   /**
@@ -115,7 +115,7 @@ export interface SessionOutcome {
 }
 
 export interface RecentAnswersQuery {
-  mode: ModeId;
+  mode: RecordedModeId;
   level?: number;
   /** Only answers at or after this ISO timestamp. */
   since?: string;
@@ -128,23 +128,23 @@ export interface RecentAnswersQuery {
  * in Phase 4 and the app will not notice.
  */
 export interface DataStore {
-  getSkillProgress(mode: ModeId): Promise<SkillProgress | null>;
+  getSkillProgress(mode: RecordedModeId): Promise<SkillProgress | null>;
   getAllSkillProgress(): Promise<SkillProgress[]>;
   saveSkillProgress(progress: SkillProgress): Promise<void>;
 
   startSession(session: NewSession): Promise<SessionRecord>;
   finishSession(sessionId: string, outcome: SessionOutcome): Promise<void>;
   getSession(sessionId: string): Promise<SessionRecord | null>;
-  listSessions(mode?: ModeId, limit?: number): Promise<SessionRecord[]>;
+  listSessions(mode?: RecordedModeId, limit?: number): Promise<SessionRecord[]>;
 
   recordAnswer(answer: NewAnswer): Promise<AnswerRecord>;
   getSessionAnswers(sessionId: string): Promise<AnswerRecord[]>;
   /** Newest first. The adaptive rule's input. */
   getRecentAnswers(query: RecentAnswersQuery): Promise<AnswerRecord[]>;
 
-  getItemStats(mode: ModeId): Promise<ItemStat[]>;
+  getItemStats(mode: RecordedModeId): Promise<ItemStat[]>;
   saveItemStat(stat: ItemStat): Promise<void>;
-  getDueItemKeys(mode: ModeId, now?: Date): Promise<string[]>;
+  getDueItemKeys(mode: RecordedModeId, now?: Date): Promise<string[]>;
 
   /** Wipes everything. Settings → delete my data, and test teardown. */
   clear(): Promise<void>;

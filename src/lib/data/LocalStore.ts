@@ -19,7 +19,7 @@
 
 import { clear as idbClear, get, set } from 'idb-keyval';
 
-import type { ModeId } from '../modes/types';
+import type { RecordedModeId } from '../modes/types';
 import { dueItemKeys } from '../learning/leitner';
 import type {
   AnswerRecord,
@@ -43,7 +43,7 @@ const KEYS = {
 /** Plenty for the adaptive window and a stats screen; see the note above. */
 const MAX_ANSWERS = 5000;
 
-function itemStatKey(mode: ModeId, itemKey: string): string {
+function itemStatKey(mode: RecordedModeId, itemKey: string): string {
   return `${mode}|${itemKey}`;
 }
 
@@ -86,7 +86,7 @@ export class LocalStore implements DataStore {
 
   // --- skill progress ---
 
-  async getSkillProgress(mode: ModeId): Promise<SkillProgress | null> {
+  async getSkillProgress(mode: RecordedModeId): Promise<SkillProgress | null> {
     const all = await this.read<Record<string, SkillProgress>>(KEYS.skillProgress, {});
     return all[mode] ?? null;
   }
@@ -152,7 +152,7 @@ export class LocalStore implements DataStore {
     return sessions.find((session) => session.id === sessionId) ?? null;
   }
 
-  async listSessions(mode?: ModeId, limit?: number): Promise<SessionRecord[]> {
+  async listSessions(mode?: RecordedModeId, limit?: number): Promise<SessionRecord[]> {
     const sessions = await this.read<SessionRecord[]>(KEYS.sessions, []);
     const filtered = mode ? sessions.filter((session) => session.mode === mode) : sessions;
     const newestFirst = [...filtered].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
@@ -201,7 +201,7 @@ export class LocalStore implements DataStore {
 
   // --- spaced review ---
 
-  async getItemStats(mode: ModeId): Promise<ItemStat[]> {
+  async getItemStats(mode: RecordedModeId): Promise<ItemStat[]> {
     const all = await this.read<Record<string, ItemStat>>(KEYS.itemStats, {});
     return Object.values(all).filter((stat) => stat.mode === mode);
   }
@@ -213,7 +213,7 @@ export class LocalStore implements DataStore {
     ]);
   }
 
-  async getDueItemKeys(mode: ModeId, now: Date = new Date()): Promise<string[]> {
+  async getDueItemKeys(mode: RecordedModeId, now: Date = new Date()): Promise<string[]> {
     return dueItemKeys(await this.getItemStats(mode), now);
   }
 

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from '@/lib/cn';
 
 export type ButtonVariant = 'primary' | 'outline' | 'ghost';
@@ -9,6 +9,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   /** Stretch to the container width. */
   fullWidth?: boolean;
+  /** React 19 passes refs as props; declared so a caller can move focus here. */
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }
 

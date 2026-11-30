@@ -486,7 +486,8 @@ export type Database = {
     };
     Enums: {
       friendship_status: 'pending' | 'accepted';
-      mode_id: 'scaleDegrees' | 'intervals' | 'chords' | 'progressions' | 'dictation';
+      mode_id:
+        'scaleDegrees' | 'intervals' | 'chords' | 'progressions' | 'dictation' | 'chord-flashcards';
       session_kind: 'practice' | 'test' | 'daily' | 'challenge' | 'placement' | 'listen';
       user_plan: 'free' | 'pro';
     };
@@ -611,7 +612,14 @@ export const Constants = {
   public: {
     Enums: {
       friendship_status: ['pending', 'accepted'],
-      mode_id: ['scaleDegrees', 'intervals', 'chords', 'progressions', 'dictation'],
+      mode_id: [
+        'scaleDegrees',
+        'intervals',
+        'chords',
+        'progressions',
+        'dictation',
+        'chord-flashcards',
+      ],
       session_kind: ['practice', 'test', 'daily', 'challenge', 'placement', 'listen'],
       user_plan: ['free', 'pro'],
     },

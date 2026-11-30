@@ -275,6 +275,43 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 - [ ] `AccountSetting` shows the sync state, but there is no way to force a
       flush from the UI. Probably fine; worth a button if it ever matters.
 
+## Chord Flashcards tab (done, 2026-11-29 — outside the phase plan)
+
+- [x] `lib/modes/chordFlashcards.ts`: 7 deck modes, the four root lists, cards
+      (name, symbol, spelling, formula, pitches), seeded deck with no
+      back-to-back repeat across a reshuffle, missed card back 3 cards later,
+      score/streak math
+- [x] `triadPitchClasses` + `spellByLetter` in `lib/theory/chords.ts` — `tonal`
+      checked against the letter rule, letter rule wins
+- [x] SVG `Piano` in `components/instruments` (didn't exist yet): 1–2 octaves,
+      keys lit by pitch, labelled by spelling
+- [x] `lib/session/flashcardStore.ts`: deck, phases, per-mode scores and last
+      mode in localStorage, lazy session, answers through `DataStore`
+- [x] `/chord-flashcards` behind `FeatureGate feature="chord-flashcards"`, fifth tab
+- [x] `RecordedModeId` / `SELF_GRADED_MODE_IDS` / `isRankedMode`; data layer
+      widened; the merge now carries flashcard answers too
+- [x] Migrations: `mode_id` gains `chord-flashcards`; CHECKs keep it off
+      `daily_challenges`, `challenges` and non-practice sessions
+- [x] Tests: all 48 spellings vs. a hand-written table, deck, score, store,
+      piano, entitlements — 816 Vitest total; first Playwright spec
+
+### Still to do
+
+- [ ] **Apply the two migrations** (`pnpm db:push`). Until then a signed-in
+      user's flashcard writes are refused by the server (unknown enum value);
+      the drill keeps working, but those answers only land in the local mirror.
+- [ ] Run `pnpm db:types` after pushing to confirm the hand-edited
+      `database.types.ts` enum matches.
+- [ ] Add Playwright to CI once `next build` stops exiting on its
+      security-upgrade notice (see CLAUDE.md gotcha).
+- [ ] Dark mode draws the piano inverted (black keys in `text`, which is cream
+      in dark). No existing token is dark in both themes. Decide whether to add
+      two alias tokens over existing palette values.
+- [ ] Listen to "Hear it" on a phone: arpeggio spacing (0.45 s) and chord length
+      (1.6 s) were set by reasoning, not by ear.
+- [ ] Phase 7 leaderboard views over `sessions` must exclude
+      `chord-flashcards` (`isRankedMode`).
+
 ## Carried over / nice to have
 
 - [x] Add a real GitHub remote and push — <https://github.com/pollyearth88/Overtone>

@@ -38,6 +38,8 @@ export const FEATURES = [
   'mode:chords',
   'mode:progressions',
   'mode:dictation',
+  /** Self-graded triad flashcards. Not a `mode:` feature: it has no generator. */
+  'chord-flashcards',
   'listen',
   'levelTest',
   'mixedReview',
@@ -74,6 +76,7 @@ const FEATURE_PLAN: Record<Feature, Plan> = {
   'mode:chords': 'free',
   'mode:progressions': 'free',
   'mode:dictation': 'free',
+  'chord-flashcards': 'free',
   listen: 'free',
   levelTest: 'free',
   mixedReview: 'free',

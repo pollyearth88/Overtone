@@ -15,7 +15,7 @@
  */
 
 import type { ItemStat, LeitnerBox } from '../data/types';
-import type { ModeId } from '../modes/types';
+import type { RecordedModeId } from '../modes/types';
 
 export const LEITNER_BOX_COUNT = 5;
 export const FIRST_BOX: LeitnerBox = 1;
@@ -52,7 +52,11 @@ export function dueAtFor(box: LeitnerBox, from: Date): string {
  * A freshly seen item, before it has been answered. Starts in box 1 and due
  * immediately, so an item the user has never met is always a candidate.
  */
-export function newItemStat(mode: ModeId, itemKey: string, now: Date = new Date()): ItemStat {
+export function newItemStat(
+  mode: RecordedModeId,
+  itemKey: string,
+  now: Date = new Date(),
+): ItemStat {
   return {
     mode,
     itemKey,

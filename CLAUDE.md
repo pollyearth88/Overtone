@@ -33,6 +33,7 @@ pnpm build          # production build
 pnpm lint           # eslint (NOT `next lint` — removed in Next 16)
 pnpm typecheck      # tsc --noEmit
 pnpm test           # vitest run
+pnpm test:e2e       # playwright (starts `pnpm dev` on :3100, or reuses one)
 pnpm contrast       # verify design-token contrast ratios
 pnpm format         # prettier --write
 pnpm samples        # download instrument samples named in the audio manifest
@@ -61,16 +62,18 @@ real phone.
 
 ```
 src/
-  app/            routes: learn, practice, play, stats, settings, challenge/[id], auth
-  components/     ui/ (design-system pieces), drill/, instruments/ (Piano, Fretboard)
-                  home/, settings/ — screen-specific composites
+  app/            routes: learn, practice, chord-flashcards, play, stats, settings,
+                  challenge/[id], auth
+  components/     ui/ (design-system pieces), drill/, instruments/ (Piano; Fretboard
+                  in Phase 5), flashcards/, home/, settings/ — screen composites
   lib/audio/      AudioEngine interface + ToneAudioEngine, event types, instrument manifest
   lib/theory/     notes, keys, degrees, intervals, chords, romanNumerals, voicing, cadence
   lib/modes/      types.ts (Generator contract), sound.ts ("vary the sound"),
-                  scaleDegrees.ts; intervals/chords/progressions/dictation in Phase 5
+                  scaleDegrees.ts, chordFlashcards.ts (deck + cards + score, no
+                  Generator); intervals/chords/progressions/dictation in Phase 5
   lib/rng.ts      seeded RNG (mulberry32) — generators never touch Math.random
   lib/learning/   adaptive.ts, leitner.ts, mastery.ts, progress.ts (composes them)
-  lib/session/    drillStore.ts — the live Zustand session
+  lib/session/    drillStore.ts, flashcardStore.ts — live Zustand sessions
   lib/data/       DataStore interface; LocalStore (IndexedDB), SupabaseStore,
                   SyncedStore (mirror + offline queue), SyncQueue, merge.ts,
                   activeStore.ts (which store is live)
@@ -87,6 +90,7 @@ src/
 supabase/         config.toml, migrations, tests (pgTAP), templates, seed.sql,
                   README.md (dashboard settings that are not SQL)
 public/samples/   instrument samples, one folder per instrument
+e2e/              Playwright specs (playwright.config.ts at the root)
 docs/             SPEC.md (the plan), DESIGN.md (tokens), CREDITS.md (sample licences)
 scripts/          check-contrast.mjs, fetch-samples.mjs, check-tonal-resolution.mjs,
                   check-rls.mjs
@@ -149,7 +153,9 @@ labels, levels, timers, scores, chips. Shape: `rounded-card` 20px,
   `pnpm-workspace.yaml` (pnpm 12 moved these settings out of `package.json`).
 - The home page is `force-dynamic` so the time-of-day greeting isn't baked in at
   build time. Phase 6 replaces it with the user's own time zone.
-- The tab bar has exactly four tabs per the spec (Learn, Practice, Play, Stats);
+- The tab bar has **five** tabs: the spec's four (Learn, Practice, Play, Stats)
+  plus **Flashcards** (`/chord-flashcards`), added on request on 2026-11-29. Its
+  visible label is shortened to fit; the accessible name is "Chord Flashcards".
   **Home is `/`, reached via the "overtone." wordmark**, and the avatar links to
   `/settings`.
 - Audio must be unlocked by a user tap (iOS rule) — the first play button does it.
@@ -251,6 +257,30 @@ authenticated, service_role`, so a new function arrives with four grants.
   redirects anywhere is a phishing primitive; `//evil.example` passes a naive
   `startsWith('/')` check.
 
+### Chord Flashcards gotchas
+
+- **Self-graded, so never ranked.** `chord-flashcards` is in
+  `SELF_GRADED_MODE_IDS`, not `MODE_IDS`; the data layer takes
+  `RecordedModeId` (both). Anything iterating "every mode" (Learn, Home skills,
+  mixed review) keeps using `MODE_IDS`. The database refuses it on
+  `daily_challenges`, `challenges` and any non-`practice` session; Phase 7's
+  leaderboard views over `sessions` must filter it themselves — use
+  `isRankedMode()`.
+- **A new enum value needs its own migration file.** `ALTER TYPE … ADD VALUE`
+  can't be used in the transaction that added it, so the constraints naming
+  `'chord-flashcards'` live in the next file.
+- **Spelling is by letter, not by pitch.** `triadPitchClasses` takes `tonal`'s
+  answer only if it passes the letter rule (3rd = 2 letters up, 5th = 4), so
+  F° is F–A♭–C♭ and B+ is B–D♯–F𝄪. Octaves follow the pitch: C♭ above F4 is
+  `Cb5` (= B4). The Piano lights keys by MIDI and labels them by spelling.
+- Score/streak per deck mode and the last mode live in **localStorage**
+  (`overtone:chord-flashcards`), not `DataStore`: "Reset score" has to work
+  and `answers` is append-only. A session starts lazily on the first grade and
+  closes on mode change, leaving the tab, or `pagehide`.
+- **`next dev` and `next build` sometimes exit with code 1 after printing a
+  "security vulnerability" notice**, on every other run. Rerunning works. That
+  is also why Playwright is not in CI yet: a fresh runner may hit it each time.
+
 ## Phase status
 
 - [x] **Phase 1 — Foundation.** Scaffold, design tokens, base UI, app shell, Home
@@ -268,6 +298,10 @@ authenticated, service_role`, so a new function arrives with four grants.
       `DataStore` interface, wrapped by `SyncedStore` (local mirror + offline
       queue); an idempotent local→account merge; `can(user, feature)`; and a
       real Settings page.
+- [x] **Chord Flashcards tab** (added outside the phase plan, 2026-11-29). Self-graded
+      triad flashcards, 7 deck modes, SVG `Piano` answer panel, "Hear it", per-mode
+      score/streak, recorded as `chord-flashcards` practice sessions, kept off
+      every competitive surface. First Playwright spec.
 - [ ] **Phase 5 — Other modes + instruments.** Intervals, chords, progressions,
       dictation; SVG Piano and Fretboard; mixed review.
 - [ ] **Phase 6 — Placement test, daily challenge, streaks.** Onboarding, adaptive

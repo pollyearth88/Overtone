@@ -57,7 +57,7 @@ import type {
   SessionRecord,
   SkillProgress,
 } from './types';
-import type { ModeId } from '../modes/types';
+import type { RecordedModeId } from '../modes/types';
 
 /**
  * How many flushes a queue entry gets before it is given up on and dropped.
@@ -340,7 +340,7 @@ export class SyncedStore implements DataStore {
   // DataStore
   // -------------------------------------------------------------------------
 
-  getSkillProgress(mode: ModeId): Promise<SkillProgress | null> {
+  getSkillProgress(mode: RecordedModeId): Promise<SkillProgress | null> {
     return this.read(
       () => this.remote.getSkillProgress(mode),
       () => this.local.getSkillProgress(mode),
@@ -395,7 +395,7 @@ export class SyncedStore implements DataStore {
     );
   }
 
-  listSessions(mode?: ModeId, limit?: number): Promise<SessionRecord[]> {
+  listSessions(mode?: RecordedModeId, limit?: number): Promise<SessionRecord[]> {
     return this.read(
       () => this.remote.listSessions(mode, limit),
       () => this.local.listSessions(mode, limit),
@@ -439,7 +439,7 @@ export class SyncedStore implements DataStore {
     );
   }
 
-  getItemStats(mode: ModeId): Promise<ItemStat[]> {
+  getItemStats(mode: RecordedModeId): Promise<ItemStat[]> {
     if (this.pending > 0) return this.local.getItemStats(mode);
 
     return this.read(
@@ -453,7 +453,7 @@ export class SyncedStore implements DataStore {
     await this.push({ kind: 'saveItemStat', stat }, () => this.remote.saveItemStat(stat));
   }
 
-  getDueItemKeys(mode: ModeId, now?: Date): Promise<string[]> {
+  getDueItemKeys(mode: RecordedModeId, now?: Date): Promise<string[]> {
     if (this.pending > 0) return this.local.getDueItemKeys(mode, now);
 
     return this.read(

@@ -36,7 +36,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 
 import type { InstrumentId } from '../audio/instruments';
 import { dueItemKeys, isLeitnerBox } from '../learning/leitner';
-import type { ModeId } from '../modes/types';
+import type { RecordedModeId } from '../modes/types';
 import type { SupabaseBrowserClient } from '../supabase/client';
 import type { Database, Json } from '../supabase/database.types';
 import type {
@@ -272,7 +272,7 @@ export class SupabaseStore implements DataStore {
 
   // --- skill progress ---
 
-  async getSkillProgress(mode: ModeId): Promise<SkillProgress | null> {
+  async getSkillProgress(mode: RecordedModeId): Promise<SkillProgress | null> {
     const { data, error } = await this.client
       .from('skill_progress')
       .select('*')
@@ -378,7 +378,7 @@ export class SupabaseStore implements DataStore {
     return data ? toSession(data) : null;
   }
 
-  async listSessions(mode?: ModeId, limit?: number): Promise<SessionRecord[]> {
+  async listSessions(mode?: RecordedModeId, limit?: number): Promise<SessionRecord[]> {
     let query = this.client
       .from('sessions')
       .select('*')
@@ -460,7 +460,7 @@ export class SupabaseStore implements DataStore {
 
   // --- spaced review ---
 
-  async getItemStats(mode: ModeId): Promise<ItemStat[]> {
+  async getItemStats(mode: RecordedModeId): Promise<ItemStat[]> {
     const { data, error } = await this.client
       .from('item_stats')
       .select('*')
@@ -487,7 +487,7 @@ export class SupabaseStore implements DataStore {
     if (error) fail('putItemStats', error);
   }
 
-  async getDueItemKeys(mode: ModeId, now: Date = new Date()): Promise<string[]> {
+  async getDueItemKeys(mode: RecordedModeId, now: Date = new Date()): Promise<string[]> {
     // Filtered server-side so `item_stats_user_mode_due_idx` does the work,
     // then handed to `dueItemKeys` anyway — the ordering rule for a review
     // session lives in lib/learning, and reimplementing it as an ORDER BY here

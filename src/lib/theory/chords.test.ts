@@ -16,6 +16,8 @@ import {
   inversionLabel,
   isChordQuality,
   maxInversion,
+  spellByLetter,
+  triadPitchClasses,
   type ChordQuality,
   type Inversion,
 } from './chords';
@@ -230,6 +232,61 @@ describe('ear-training ladder coverage', () => {
     const required: ChordQuality[] = ['maj', 'min', 'dim', 'aug', 'maj7', 'dom7', 'min7', 'm7b5'];
     for (const quality of required) {
       expect(CHORD_QUALITIES).toContain(quality);
+    }
+  });
+});
+
+describe('spellByLetter', () => {
+  it('spells by letter first, then fixes the accidental', () => {
+    expect(spellByLetter('C', 2, 4)).toBe('E');
+    expect(spellByLetter('Db', 2, 3)).toBe('Fb');
+    expect(spellByLetter('F', 4, 6)).toBe('Cb');
+    expect(spellByLetter('B', 4, 8)).toBe('F##');
+    expect(spellByLetter('Gb', 2, 3)).toBe('Bbb');
+  });
+
+  it('wraps past B', () => {
+    expect(spellByLetter('A', 2, 4)).toBe('C#');
+    expect(spellByLetter('G#', 4, 7)).toBe('D#');
+  });
+
+  it('refuses anything needing a triple accidental', () => {
+    expect(() => spellByLetter('Fb', 2, 2)).toThrow();
+    expect(() => spellByLetter('H', 2, 4)).toThrow();
+  });
+});
+
+describe('triadPitchClasses', () => {
+  it('agrees with the letter rule for every root and triad quality', () => {
+    const roots = [
+      'C',
+      'C#',
+      'Db',
+      'D',
+      'D#',
+      'Eb',
+      'E',
+      'F',
+      'F#',
+      'Gb',
+      'G',
+      'G#',
+      'Ab',
+      'A',
+      'A#',
+      'Bb',
+      'B',
+    ];
+    const semitones = { maj: [4, 7], min: [3, 7], dim: [3, 6], aug: [4, 8] } as const;
+    for (const quality of ['maj', 'min', 'dim', 'aug'] as const) {
+      for (const root of roots) {
+        const [third, fifth] = semitones[quality];
+        expect(triadPitchClasses(root, quality), `${root} ${quality}`).toEqual([
+          root,
+          spellByLetter(root, 2, third),
+          spellByLetter(root, 4, fifth),
+        ]);
+      }
     }
   });
 });

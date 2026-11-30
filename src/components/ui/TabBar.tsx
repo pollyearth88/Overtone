@@ -3,17 +3,20 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/cn';
-import { BookIcon, ChartIcon, TargetIcon, TrophyIcon, type IconProps } from './icons';
+import { BookIcon, CardsIcon, ChartIcon, TargetIcon, TrophyIcon, type IconProps } from './icons';
 
 interface Tab {
   href: string;
   label: string;
+  /** Accessible name when the visible label is shortened to fit. Must contain `label`. */
+  name?: string;
   Icon: (props: IconProps) => React.JSX.Element;
 }
 
 const TABS: readonly Tab[] = [
   { href: '/learn', label: 'Learn', Icon: BookIcon },
   { href: '/practice', label: 'Practice', Icon: TargetIcon },
+  { href: '/chord-flashcards', label: 'Flashcards', name: 'Chord Flashcards', Icon: CardsIcon },
   { href: '/play', label: 'Play', Icon: TrophyIcon },
   { href: '/stats', label: 'Stats', Icon: ChartIcon },
 ];
@@ -31,7 +34,7 @@ export function TabBar() {
       className="bg-surface/95 border-border fixed inset-x-0 bottom-0 z-20 border-t backdrop-blur-sm"
     >
       <ul className="mx-auto flex w-full max-w-[480px] items-stretch pb-[env(safe-area-inset-bottom)]">
-        {TABS.map(({ href, label, Icon }) => {
+        {TABS.map(({ href, label, name, Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
 
           return (
@@ -39,6 +42,7 @@ export function TabBar() {
               <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
+                aria-label={name}
                 className={cn(
                   'flex min-h-14 flex-col items-center justify-center gap-1 px-1 py-2 transition-colors duration-150',
                   active ? 'text-primary' : 'text-muted hover:text-text',

@@ -7,7 +7,14 @@
  * range checks need, and they make inversion arithmetic obvious.
  */
 
-import { midiOf, noteFromMidi, spellAtMidi, type NoteName, type PitchClass } from './notes';
+import {
+  chromaOf,
+  midiOf,
+  noteFromMidi,
+  spellAtMidi,
+  type NoteName,
+  type PitchClass,
+} from './notes';
 import { Chord } from 'tonal';
 
 export const TRIAD_QUALITIES = ['maj', 'min', 'dim', 'aug', 'sus4'] as const;
@@ -172,6 +179,74 @@ export function chordPitchClasses(root: PitchClass, quality: ChordQuality): Pitc
     // `tonal` did not recognise the type: spell it from the semitone offset.
     return noteFromMidi(rootMidi + offset).replace(/-?\d+$/, '');
   });
+}
+
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
+
+/** Accidentals for -2..+2 semitones of alteration. */
+const ACCIDENTALS: Record<number, string> = { [-2]: 'bb', [-1]: 'b', 0: '', 1: '#', 2: '##' };
+
+/**
+ * Spells the note `letterSteps` letters and `semitones` half steps above
+ * `root` — the rule a theory textbook uses. A 3rd is always two letters up and
+ * a 5th four, whatever accidental that forces, which is why F diminished is
+ * F–A♭–C♭ and not F–A♭–B.
+ *
+ * Throws when the interval would need more than a double accidental.
+ */
+export function spellByLetter(
+  root: PitchClass,
+  letterSteps: number,
+  semitones: number,
+): PitchClass {
+  const rootLetter = root.charAt(0).toUpperCase();
+  const rootIndex = LETTERS.indexOf(rootLetter as (typeof LETTERS)[number]);
+  if (rootIndex < 0) throw new Error(`"${root}" is not a pitch class`);
+
+  const letter = LETTERS[(rootIndex + letterSteps) % 7] as string;
+  const target = (chromaOf(root) + semitones) % 12;
+  // Signed distance from the natural letter to the target, folded into -6..5.
+  const alteration = ((((target - chromaOf(letter)) % 12) + 18) % 12) - 6;
+  const accidental = ACCIDENTALS[alteration];
+  if (accidental === undefined) {
+    throw new Error(`${root} + ${semitones} cannot be spelled on ${letter}`);
+  }
+  return `${letter}${accidental}`;
+}
+
+/** Letters above the root for each triad tone: root, 3rd, 5th. */
+const TRIAD_LETTER_STEPS = [0, 2, 4] as const;
+
+export type TriadQuality = Extract<ChordQuality, 'maj' | 'min' | 'dim' | 'aug'>;
+
+/** Whether a spelling is right by the letter rule — what `tonal`'s output is checked against. */
+function isLetterSpelled(root: PitchClass, quality: TriadQuality, notes: readonly string[]) {
+  const { semitones } = CHORD_QUALITY_SPECS[quality];
+  return (
+    notes.length === 3 &&
+    TRIAD_LETTER_STEPS.every(
+      (steps, index) => notes[index] === spellByLetter(root, steps, semitones[index] ?? 0),
+    )
+  );
+}
+
+/**
+ * Root, 3rd and 5th of a triad, spelled correctly: `Eb` minor is `Eb Gb Bb`,
+ * `B` augmented is `B D# F##`.
+ *
+ * `tonal` gives the right answer for every triad the flashcards use, so it is
+ * the first choice — but it is checked against the letter rule rather than
+ * trusted, and the letter rule wins on any disagreement. `chordPitchClasses`
+ * falls back to semitone spelling, which is fine for audio and wrong on paper.
+ */
+export function triadPitchClasses(root: PitchClass, quality: TriadQuality): PitchClass[] {
+  const fromTonal = Chord.getChord(CHORD_QUALITY_SPECS[quality].tonalType, root).notes;
+  if (isLetterSpelled(root, quality, fromTonal)) return [...fromTonal];
+
+  const { semitones } = CHORD_QUALITY_SPECS[quality];
+  return TRIAD_LETTER_STEPS.map((steps, index) =>
+    spellByLetter(root, steps, semitones[index] ?? 0),
+  );
 }
 
 /**

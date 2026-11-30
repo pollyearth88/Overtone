@@ -147,6 +147,33 @@ duplicated.
   pure surface area. It is deferred to Phase 8's stats screens, where charts
   over date ranges are the shape Query is actually good at.
 
+## Decisions made for the Chord Flashcards tab (2026-11-29)
+
+Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
+
+- **A fifth tab, against the spec's "four tabs only".** Asked for explicitly.
+  The visible label is "Flashcards" (the full name doesn't fit a fifth of
+  390px); the accessible name is "Chord Flashcards".
+- **Self-graded modes are a separate list, not new `MODE_IDS`.** Everything
+  that iterates `MODE_IDS` means "an ear-training mode with a generator and a
+  ladder". The data layer takes `RecordedModeId` instead, which is both.
+- **Kept off competition in the database, not just the UI.** CHECK constraints
+  on `daily_challenges`, `challenges` and `sessions.kind`. Leaderboards don't
+  exist yet; the constraint can't reach a future view, so it is a documented
+  rule (`isRankedMode`) for Phase 7.
+- **The Piano was built here, not in Phase 5.** It is general (from, octaves,
+  highlights with labels) so Phase 5 extends it with tap-to-play and label
+  modes rather than replacing it.
+- **Score is local, history is in `DataStore`.** "Reset score" can't be built on
+  append-only answers, so the running tally is a preference-like value in
+  localStorage and the answers/sessions are the record.
+- **A missed card's later copy is removed before reinserting**, so it returns
+  exactly once, where promised, and never next to itself. If it was the last
+  card of a pass, the next pass is shuffled in first so "3 cards later" still
+  holds rather than "immediately".
+- **Feature id `chord-flashcards`, mode id `chord-flashcards`** — as asked,
+  though existing ids are `mode:camelCase` / `camelCase`.
+
 ## Open questions
 
 - The dark palette is the spec's untested proposal. Now that it runs, does it

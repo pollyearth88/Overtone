@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { FEATURES, PLANS, can, isPlan, modeFeature, planFor, type Feature } from './entitlements';
-import { MODE_IDS } from './modes/types';
+import { MODE_IDS, RECORDED_MODE_IDS, SELF_GRADED_MODE_IDS, isRankedMode } from './modes/types';
 
 describe('can', () => {
   it('lets a signed-out user do everything in v1', () => {
@@ -92,5 +92,22 @@ describe('the feature table', () => {
 
   it('has no duplicate feature ids', () => {
     expect(new Set(FEATURES).size).toBe(FEATURES.length);
+  });
+});
+
+describe('chord flashcards', () => {
+  it('is gated like every other feature, and free in v1', () => {
+    expect(FEATURES).toContain('chord-flashcards');
+    expect(can(null, 'chord-flashcards')).toBe(true);
+    expect(can({ plan: 'free' }, 'chord-flashcards')).toBe(true);
+    expect(can({ plan: 'pro' }, 'chord-flashcards')).toBe(true);
+  });
+
+  it('is a recorded mode but never a ranked one', () => {
+    for (const mode of SELF_GRADED_MODE_IDS) {
+      expect(RECORDED_MODE_IDS).toContain(mode);
+      expect(isRankedMode(mode)).toBe(false);
+    }
+    for (const mode of MODE_IDS) expect(isRankedMode(mode)).toBe(true);
   });
 });

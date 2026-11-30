@@ -36,7 +36,7 @@
 import type { LocalStore } from './LocalStore';
 import type { SupabaseStore } from './SupabaseStore';
 import type { AnswerRecord, ItemStat, SessionRecord, SkillProgress } from './types';
-import { MODE_IDS, type ModeId } from '../modes/types';
+import { RECORDED_MODE_IDS, type RecordedModeId } from '../modes/types';
 
 // ---------------------------------------------------------------------------
 // The pure rules
@@ -194,7 +194,9 @@ export async function collectLocal(local: LocalStore): Promise<LocalSnapshot> {
   const answers: AnswerRecord[] = [];
   const itemStats: ItemStat[] = [];
 
-  for (const mode of MODE_IDS) {
+  // Every recorded mode, not just the ear-training ones: chord-flashcard
+  // answers live on this device too and must come across with their sessions.
+  for (const mode of RECORDED_MODE_IDS) {
     answers.push(...(await local.getRecentAnswers({ mode })));
     itemStats.push(...(await local.getItemStats(mode)));
   }
@@ -255,7 +257,7 @@ export async function mergeLocalIntoAccount({
 
   // --- review state ---
 
-  const localStatsByMode = new Map<ModeId, ItemStat[]>();
+  const localStatsByMode = new Map<RecordedModeId, ItemStat[]>();
   for (const stat of snapshot.itemStats) {
     const list = localStatsByMode.get(stat.mode) ?? [];
     list.push(stat);

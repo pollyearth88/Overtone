@@ -147,3 +147,24 @@ export function LockIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** Two stacked cards — the Chord Flashcards tab. */
+export function CardsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="4" y="7" width="12" height="13" rx="2" />
+      <path d="M8 4h10a2 2 0 0 1 2 2v11" />
+    </Icon>
+  );
+}
+
+/** A speaker with one sound wave — "Hear it". */
+export function SpeakerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <path d="M15.5 9a4.25 4.25 0 0 1 0 6" />
+      <path d="M18 6.5a8 8 0 0 1 0 11" />
+    </Icon>
+  );
+}
