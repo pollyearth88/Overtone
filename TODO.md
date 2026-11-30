@@ -305,8 +305,9 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 - [x] Generated types match the hand-edited `mode_id` in `database.types.ts`.
 - [x] Migration files renamed to the versions the hosted history recorded
       (`20261014033647`… and `20261130051852`/`…54`). They had never matched:
-      Phase 4's six were applied through the connector too. `db:push` should now
-      see nothing pending (not yet checked with the CLI, which isn't logged in here).
+      Phase 4's six were applied through the connector too. Verified with the CLI:
+      `supabase migration list` shows all eight matching, and `pnpm db:push --dry-run`
+      reports "Remote database is up to date."
 - [ ] Add Playwright to CI once `next build` stops exiting on its
       security-upgrade notice (see CLAUDE.md gotcha).
 - [ ] Dark mode draws the piano inverted (black keys in `text`, which is cream
