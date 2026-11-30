@@ -297,11 +297,19 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 
 ### Still to do
 
-- [ ] **Apply the two migrations** (`pnpm db:push`). Until then a signed-in
-      user's flashcard writes are refused by the server (unknown enum value);
-      the drill keeps working, but those answers only land in the local mirror.
-- [ ] Run `pnpm db:types` after pushing to confirm the hand-edited
-      `database.types.ts` enum matches.
+- [x] **Applied both migrations to the hosted project** (2026-11-29) through the
+      Supabase connector, since the CLI could not see the login. Verified in a
+      rolled-back transaction: a flashcard practice session is accepted; a
+      flashcard daily session, daily challenge and friend challenge are each
+      rejected. Advisors show nothing new.
+- [x] Generated types match the hand-edited `mode_id` in `database.types.ts`.
+- [ ] **Migration history doesn't match the files.** The hosted history records
+      every migration under the timestamp it was applied (`20261014033647`…,
+      `20261130051852`, `20261130051854`), while the files are named
+      `20261013090000`… and `20261129090000`…. This predates the flashcards:
+      Phase 4's six were applied the same way. `pnpm db:push` will refuse until
+      the two agree. Fix by renaming the files to the recorded versions, or with
+      `supabase migration repair`.
 - [ ] Add Playwright to CI once `next build` stops exiting on its
       security-upgrade notice (see CLAUDE.md gotcha).
 - [ ] Dark mode draws the piano inverted (black keys in `text`, which is cream
