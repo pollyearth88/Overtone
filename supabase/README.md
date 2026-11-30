@@ -23,16 +23,22 @@ nothing to install globally.
 
 ## Migrations
 
-| File                                                  | What it does                                                           |
-| ----------------------------------------------------- | ---------------------------------------------------------------------- |
-| `20261013090000_initial_schema.sql`                   | Enums, all eleven tables, indexes                                      |
-| `20261013090100_profiles_trigger_and_rpcs.sql`        | `handle_new_user`, username claim, `delete_account`, `challenge_by_id` |
-| `20261013090200_rls_policies.sql`                     | RLS on every table                                                     |
-| `20261013090300_harden_function_grants.sql`           | Closes grants the previous one missed; two FK indexes                  |
-| `20261013090400_fix_challenge_policy_recursion.sql`   | Breaks the `challenges` ↔ `challenge_results` policy cycle             |
-| `20261013090500_drop_level_within_unlocked_check.sql` | Removes a CHECK that was wrong                                         |
+| File                                                  | What it does                                                                                        |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `20261014033647_initial_schema.sql`                   | Enums, all eleven tables, indexes                                                                   |
+| `20261014033704_profiles_trigger_and_rpcs.sql`        | `handle_new_user`, username claim, `delete_account`, `challenge_by_id`                              |
+| `20261014033725_rls_policies.sql`                     | RLS on every table                                                                                  |
+| `20261014033836_harden_function_grants.sql`           | Closes grants the previous one missed; two FK indexes                                               |
+| `20261014034101_fix_challenge_policy_recursion.sql`   | Breaks the `challenges` ↔ `challenge_results` policy cycle                                          |
+| `20261014035430_drop_level_within_unlocked_check.sql` | Removes a CHECK that was wrong                                                                      |
+| `20261130051852_chord_flashcards_mode.sql`            | Adds `chord-flashcards` to `mode_id` (alone: a new enum value can't be used in its own transaction) |
+| `20261130051854_chord_flashcards_practice_only.sql`   | Keeps the self-graded mode off daily challenges, friend challenges and non-practice sessions        |
 
-The last three are corrective, and each one explains the mistake in its header.
+Filenames carry the version the hosted project recorded when each was applied
+(they were applied through the Supabase connector, which stamps the apply time),
+so `supabase db push` sees local and remote agree.
+
+The three before the flashcard pair are corrective, and each one explains the mistake in its header.
 They are kept as separate migrations rather than folded into the originals
 because applied history is append-only — and because all three were real bugs
 worth being able to find again:

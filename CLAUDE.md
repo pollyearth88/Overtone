@@ -266,6 +266,10 @@ authenticated, service_role`, so a new function arrives with four grants.
   `daily_challenges`, `challenges` and any non-`practice` session; Phase 7's
   leaderboard views over `sessions` must filter it themselves — use
   `isRankedMode()`.
+- **Migration filenames must match the hosted history's versions.** Applying
+  through the Supabase connector records the apply time as the version, not the
+  filename's. After applying that way, rename the file to the recorded version
+  (`list_migrations`), or `supabase db push` refuses.
 - **A new enum value needs its own migration file.** `ALTER TYPE … ADD VALUE`
   can't be used in the transaction that added it, so the constraints naming
   `'chord-flashcards'` live in the next file.
