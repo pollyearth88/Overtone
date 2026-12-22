@@ -70,12 +70,18 @@ export function unlockOrder<Id extends string>(
   return [...starter, ...full.filter((id) => !starter.includes(id))];
 }
 
-/** How many choices the level opens with. */
+/**
+ * How many choices the level opens with. A level that carries nothing in (it
+ * asks a different kind of question from the one below) opens with its
+ * starter set however it was reached — earning your way there should never
+ * mean starting with less than opening it cold.
+ */
 export function starterCount(spec: LadderLevel, carriedForward: boolean): number {
   const total = levelItems(spec).length;
-  const wanted = carriedForward
-    ? spec.carried.length + (spec.introduces.length > 0 ? 1 : 0)
-    : spec.starter.length;
+  const wanted =
+    carriedForward && spec.carried.length > 0
+      ? spec.carried.length + (spec.introduces.length > 0 ? 1 : 0)
+      : spec.starter.length;
   return Math.max(Math.min(MIN_CHOICES, total), Math.min(total, wanted));
 }
 

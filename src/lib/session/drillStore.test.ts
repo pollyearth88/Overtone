@@ -435,4 +435,94 @@ describe('the drill session', () => {
       expect(useDrillStore.getState().unlockedLevel).toBe(2);
     });
   });
+
+  describe('multi-part questions', () => {
+    async function startProgressions() {
+      await useDrillStore
+        .getState()
+        .start({ mode: 'progressions', level: 1, kind: 'practice', seed: 'pp' });
+      const question = useDrillStore.getState().questions[0]!;
+      return question.parts!.map((part) => part.correctChoiceId);
+    }
+
+    it('fills slots in order and only grades on submit', async () => {
+      const answers = await startProgressions();
+      for (const id of answers.slice(0, 3)) await useDrillStore.getState().answer(id);
+      expect(useDrillStore.getState().pending).toEqual(answers.slice(0, 3));
+      expect(useDrillStore.getState().phase).toBe('asking');
+
+      // Not full yet: submitting does nothing.
+      await useDrillStore.getState().submitParts();
+      expect(useDrillStore.getState().phase).toBe('asking');
+
+      await useDrillStore.getState().answer(answers[3]!);
+      await useDrillStore.getState().submitParts();
+      expect(useDrillStore.getState().phase).toBe('feedback');
+      expect(useDrillStore.getState().lastAnswer?.correct).toBe(true);
+    });
+
+    it('takes back the last slot with undo', async () => {
+      const answers = await startProgressions();
+      await useDrillStore.getState().answer(answers[0]!);
+      await useDrillStore.getState().answer('IV');
+      useDrillStore.getState().undoPart();
+      expect(useDrillStore.getState().pending).toEqual([answers[0]]);
+    });
+
+    it('scores and records each slot on its own', async () => {
+      const answers = await startProgressions();
+      const wrong = answers[2] === 'IV' ? 'V' : 'IV';
+      for (const [index, id] of answers.entries()) {
+        await useDrillStore.getState().answer(index === 2 ? wrong : id);
+      }
+      await useDrillStore.getState().submitParts();
+
+      const state = useDrillStore.getState();
+      expect(state.lastAnswer?.correct).toBe(false);
+      expect(state.lastAnswer?.parts?.map((part) => part.correct)).toEqual([
+        true,
+        true,
+        false,
+        true,
+      ]);
+      expect(state.answers).toHaveLength(4);
+      expect(state.combo).toBe(0);
+
+      const stored = await getDataStore().getSessionAnswers(state.sessionId!);
+      expect(stored).toHaveLength(4);
+      expect(stored.map((answer) => answer.itemKey)).toEqual(
+        answers.map((numeral) => `progressions:${numeral}`),
+      );
+      expect(stored.filter((answer) => !answer.correct)).toHaveLength(1);
+    });
+
+    it('replays the progression with each slot lit in time', async () => {
+      await useDrillStore.getState().start({
+        mode: 'progressions',
+        level: 1,
+        kind: 'practice',
+        seed: 'pp',
+        settings: { autoAdvance: false },
+      });
+      const answers = useDrillStore.getState().questions[0]!.parts!.map((p) => p.correctChoiceId);
+      for (const id of answers) await useDrillStore.getState().answer(id);
+      await useDrillStore.getState().submitParts();
+
+      vi.useFakeTimers();
+      try {
+        // Playback lasts five (fake) seconds, so the slot timers fire inside it.
+        engine.playSequence.mockImplementationOnce(
+          () => new Promise<void>((resolve) => setTimeout(resolve, 5000)),
+        );
+        const replay = useDrillStore.getState().replayFeedback();
+        vi.advanceTimersByTime(1200);
+        expect(useDrillStore.getState().activePart).toBe(1);
+        await vi.advanceTimersByTimeAsync(5000);
+        await replay;
+        expect(useDrillStore.getState().activePart).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

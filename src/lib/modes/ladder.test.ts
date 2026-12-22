@@ -63,6 +63,20 @@ describe('ladder', () => {
     expect(starterCount(three, true)).toBe(4);
   });
 
+  it('opens a level that carries nothing with its starter set either way', () => {
+    const fresh: LadderLevel = {
+      level: 4,
+      label: 'd',
+      detail: '',
+      carried: [],
+      introduces: ['x', 'y', 'z'],
+      starter: ['x', 'y', 'z'],
+    };
+    expect(starterCount(fresh, true)).toBe(3);
+    expect(starterCount(fresh, false)).toBe(3);
+    expect(unlockOrder(fresh, true)).toEqual(unlockOrder(fresh, false));
+  });
+
   it('opens with the starter set when cold, never below two', () => {
     expect(starterCount(two, false)).toBe(2);
     expect(starterCount({ ...one, starter: ['a'] }, false)).toBe(2);

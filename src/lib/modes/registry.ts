@@ -25,6 +25,15 @@ import {
   isChordChoiceId,
 } from './chords';
 import {
+  NUMERAL_INFO,
+  PROGRESSION_LEVELS,
+  isProgressionNumeral,
+  numeralLabel,
+  progressionLevelSpec,
+  progressionUnlockedChoiceIds,
+  progressionsGenerator,
+} from './progressions';
+import {
   INTERVAL_FEEL,
   INTERVAL_LEVELS,
   intervalLevelSpec,
@@ -201,10 +210,39 @@ const chords: ModeDefinition = {
   hasListen: false,
 };
 
+const progressions: ModeDefinition = {
+  id: 'progressions',
+  name: 'Progressions',
+  slug: 'progressions',
+  generator: progressionsGenerator,
+  levels: fromLadder(PROGRESSION_LEVELS),
+  levelChoiceCount: (level) => levelItems(progressionLevelSpec(level)).length,
+  carriesForward,
+  starterCount: (level, carried) => starterCount(progressionLevelSpec(level), carried),
+  unlockedChoiceIds: progressionUnlockedChoiceIds,
+  describe: (id) =>
+    isProgressionNumeral(id)
+      ? { label: numeralLabel(id), sublabel: NUMERAL_INFO[id].name, feel: NUMERAL_INFO[id].feel }
+      : { label: id },
+  referenceLabel: 'Replay cadence',
+  referenceNoun: 'cadence',
+  questionNoun: 'progression',
+  partName: 'Chord',
+  replayLabel: 'Replay the progression',
+  shortcuts: 'index',
+  instrumentInput: false,
+  chips: (question) => [
+    keyLabel(question.voicing.key),
+    getInstrument(question.voicing.instrument).label,
+  ],
+  hasListen: false,
+};
+
 const MODES: Partial<Record<ModeId, ModeDefinition>> = {
   scaleDegrees,
   intervals,
   chords,
+  progressions,
 };
 
 /** Modes that are built, in `MODE_IDS` order. */
