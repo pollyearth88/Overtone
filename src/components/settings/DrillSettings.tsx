@@ -16,7 +16,14 @@ import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/cn';
 import { INSTRUMENTS, INSTRUMENT_IDS } from '@/lib/audio/instruments';
 import { toggleInstrument, useSettingsStore } from '@/lib/settings/store';
-import { AUTO_ADVANCE_MS_RANGE, CADENCE_GAP_MS_RANGE } from '@/lib/settings/types';
+import {
+  ANSWER_INPUTS,
+  AUTO_ADVANCE_MS_RANGE,
+  CADENCE_GAP_MS_RANGE,
+  INSTRUMENT_LABEL_MODES,
+  type AnswerInput,
+} from '@/lib/settings/types';
+import { INSTRUMENT_LABEL_NAMES } from '@/lib/modes/instrumentLabels';
 import { useIsHydrated } from '@/lib/hooks/useIsHydrated';
 
 function seconds(ms: number): string {
@@ -111,6 +118,55 @@ function Slider({
   );
 }
 
+const ANSWER_INPUT_NAMES: Record<AnswerInput, string> = {
+  buttons: 'Buttons',
+  piano: 'Piano',
+  fretboard: 'Fretboard',
+};
+
+function RadioGroup<T extends string>({
+  name,
+  legend,
+  description,
+  options,
+  labels,
+  value,
+  onChange,
+}: {
+  name: string;
+  legend: string;
+  description: string;
+  options: readonly T[];
+  labels: Record<T, string>;
+  value: T;
+  onChange(next: T): void;
+}) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-medium">{legend}</legend>
+      <p className="text-muted mt-0.5 text-xs">{description}</p>
+      <div className="mt-2 flex flex-col gap-0.5">
+        {options.map((option) => (
+          <label
+            key={option}
+            className="rounded-control flex min-h-11 cursor-pointer items-center gap-3 px-1 py-2"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+              className="accent-primary size-5 shrink-0 cursor-pointer"
+            />
+            <span className="text-sm">{labels[option]}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function DrillSettings() {
   const settings = useSettingsStore((state) => state.settings);
   const update = useSettingsStore((state) => state.update);
@@ -162,6 +218,30 @@ export function DrillSettings() {
             value={settings.cadenceGapMs}
             range={CADENCE_GAP_MS_RANGE}
             onChange={(cadenceGapMs) => update({ cadenceGapMs })}
+          />
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="font-medium">Piano and fretboard</h2>
+        <div className="mt-4 flex flex-col gap-5">
+          <RadioGroup
+            name="instrument-labels"
+            legend="Labels on keys and frets"
+            description="What the on-screen piano and fretboard show, relative to the question's key."
+            options={INSTRUMENT_LABEL_MODES}
+            labels={INSTRUMENT_LABEL_NAMES}
+            value={settings.instrumentLabels}
+            onChange={(instrumentLabels) => update({ instrumentLabels })}
+          />
+          <RadioGroup
+            name="answer-input"
+            legend="Answer scale degrees and dictation with"
+            description="You can also switch inside the drill."
+            options={ANSWER_INPUTS}
+            labels={ANSWER_INPUT_NAMES}
+            value={settings.answerInput}
+            onChange={(answerInput) => update({ answerInput })}
           />
         </div>
       </Card>

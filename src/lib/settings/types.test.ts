@@ -41,8 +41,29 @@ describe('parseUserSettings', () => {
       autoAdvance: false,
       autoAdvanceMs: 2000,
       cadenceGapMs: 700,
+      instrumentLabels: 'solfege' as const,
+      answerInput: 'fretboard' as const,
     };
     expect(parseUserSettings(serialiseUserSettings(settings))).toEqual(settings);
+  });
+
+  it('defaults the instrument label and answer input when missing or unknown', () => {
+    const parsed = parseUserSettings({ instrumentLabels: 'colours', answerInput: 42 });
+    expect(parsed.instrumentLabels).toBe('degrees');
+    expect(parsed.answerInput).toBe('buttons');
+    // An older client's settings, written before these two existed, still parse.
+    const legacy = parseUserSettings({ autoAdvance: false });
+    expect(legacy.instrumentLabels).toBe('degrees');
+    expect(legacy.autoAdvance).toBe(false);
+  });
+
+  it('accepts every label mode and every answer input', () => {
+    for (const instrumentLabels of ['degrees', 'solfege', 'notes', 'none']) {
+      expect(parseUserSettings({ instrumentLabels }).instrumentLabels).toBe(instrumentLabels);
+    }
+    for (const answerInput of ['buttons', 'piano', 'fretboard']) {
+      expect(parseUserSettings({ answerInput }).answerInput).toBe(answerInput);
+    }
   });
 
   it('defaults anything that is not an object', () => {

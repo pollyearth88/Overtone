@@ -21,6 +21,9 @@ const LIGHT = {
   successTint: '#E7F0E8',
   danger: '#A8322D',
   dangerTint: '#F6E4E1',
+  keyWhite: '#FFFCF7',
+  keyBlack: '#292D33',
+  keyEdge: '#968E81',
 };
 
 const DARK = {
@@ -39,6 +42,9 @@ const DARK = {
   successTint: '#17291F',
   danger: '#E07A6E',
   dangerTint: '#2C1B1A',
+  keyWhite: '#D9D2C5',
+  keyBlack: '#0E1013',
+  keyEdge: '#7A7367',
 };
 
 function srgbToLinear(channel) {
@@ -95,6 +101,12 @@ function pairsFor(t) {
     ['accent on bg (icon)', t.accent, t.bg, 3],
     ['accent on surface (icon)', t.accent, t.surface, 3],
     ['border on bg (divider)', t.border, t.bg, 1],
+    // On-screen instruments. Labels printed on keys are text (4.5:1); the key
+    // shapes themselves are UI components, so 3:1 (WCAG 1.4.11).
+    ['label on a white key', t.keyBlack, t.keyWhite, 4.5],
+    ['label on a black key', t.keyWhite, t.keyBlack, 4.5],
+    ['black key against white keys', t.keyBlack, t.keyWhite, 3],
+    ['key edge between white keys', t.keyEdge, t.keyWhite, 3],
   ];
 }
 

@@ -17,6 +17,14 @@
 
 import { INSTRUMENT_IDS, type InstrumentId } from '../audio/instruments';
 
+/** What the piano and fretboard print on each key or fret. */
+export const INSTRUMENT_LABEL_MODES = ['degrees', 'solfege', 'notes', 'none'] as const;
+export type InstrumentLabelMode = (typeof INSTRUMENT_LABEL_MODES)[number];
+
+/** How scale-degree and dictation answers are entered. */
+export const ANSWER_INPUTS = ['buttons', 'piano', 'fretboard'] as const;
+export type AnswerInput = (typeof ANSWER_INPUTS)[number];
+
 export interface UserSettings {
   /**
    * Instruments the drill may rotate through. A *preference*, not a
@@ -30,6 +38,10 @@ export interface UserSettings {
   autoAdvanceMs: number;
   /** Silence between the cadence ending and the target note, in ms. */
   cadenceGapMs: number;
+  /** Labels on the on-screen piano and fretboard. */
+  instrumentLabels: InstrumentLabelMode;
+  /** Buttons, piano or fretboard, for the modes that allow an instrument. */
+  answerInput: AnswerInput;
 }
 
 /**
@@ -44,7 +56,15 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   autoAdvance: true,
   autoAdvanceMs: 1400,
   cadenceGapMs: 550,
+  instrumentLabels: 'degrees',
+  answerInput: 'buttons',
 };
+
+function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
+  return typeof value === 'string' && (options as readonly string[]).includes(value)
+    ? (value as T)
+    : fallback;
+}
 
 function clamp(value: number, { min, max }: { min: number; max: number }): number {
   return Math.min(max, Math.max(min, Math.round(value)));
@@ -89,6 +109,12 @@ export function parseUserSettings(raw: unknown): UserSettings {
       typeof input.cadenceGapMs === 'number' && Number.isFinite(input.cadenceGapMs)
         ? clamp(input.cadenceGapMs, CADENCE_GAP_MS_RANGE)
         : DEFAULT_USER_SETTINGS.cadenceGapMs,
+    instrumentLabels: oneOf(
+      INSTRUMENT_LABEL_MODES,
+      input.instrumentLabels,
+      DEFAULT_USER_SETTINGS.instrumentLabels,
+    ),
+    answerInput: oneOf(ANSWER_INPUTS, input.answerInput, DEFAULT_USER_SETTINGS.answerInput),
   };
 }
 
@@ -102,12 +128,16 @@ export function serialiseUserSettings(settings: UserSettings): {
   autoAdvance: boolean;
   autoAdvanceMs: number;
   cadenceGapMs: number;
+  instrumentLabels: InstrumentLabelMode;
+  answerInput: AnswerInput;
 } {
   return {
     instruments: [...settings.instruments],
     autoAdvance: settings.autoAdvance,
     autoAdvanceMs: settings.autoAdvanceMs,
     cadenceGapMs: settings.cadenceGapMs,
+    instrumentLabels: settings.instrumentLabels,
+    answerInput: settings.answerInput,
   };
 }
 
@@ -117,6 +147,8 @@ export function sameUserSettings(a: UserSettings, b: UserSettings): boolean {
     a.autoAdvance === b.autoAdvance &&
     a.autoAdvanceMs === b.autoAdvanceMs &&
     a.cadenceGapMs === b.cadenceGapMs &&
+    a.instrumentLabels === b.instrumentLabels &&
+    a.answerInput === b.answerInput &&
     a.instruments.length === b.instruments.length &&
     a.instruments.every((id) => b.instruments.includes(id))
   );

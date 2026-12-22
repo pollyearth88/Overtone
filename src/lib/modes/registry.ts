@@ -25,6 +25,12 @@ import {
   isChordChoiceId,
 } from './chords';
 import {
+  DICTATION_LEVELS,
+  dictationGenerator,
+  dictationLevelSpec,
+  dictationUnlockedChoiceIds,
+} from './dictation';
+import {
   NUMERAL_INFO,
   PROGRESSION_LEVELS,
   isProgressionNumeral,
@@ -238,11 +244,38 @@ const progressions: ModeDefinition = {
   hasListen: false,
 };
 
-const MODES: Partial<Record<ModeId, ModeDefinition>> = {
+const dictation: ModeDefinition = {
+  id: 'dictation',
+  name: 'Melodic dictation',
+  slug: 'dictation',
+  generator: dictationGenerator,
+  levels: fromLadder(DICTATION_LEVELS),
+  levelChoiceCount: (level) => levelItems(dictationLevelSpec(level)).length,
+  carriesForward,
+  starterCount: (level, carried) => starterCount(dictationLevelSpec(level), carried),
+  unlockedChoiceIds: dictationUnlockedChoiceIds,
+  describe: describeDegree,
+  referenceLabel: 'Replay cadence',
+  referenceNoun: 'cadence',
+  questionNoun: 'melody',
+  partName: 'Note',
+  replayLabel: 'Replay the melody',
+  shortcuts: 'degrees',
+  instrumentInput: true,
+  chips: (question) => [
+    keyLabel(question.voicing.key),
+    getInstrument(question.voicing.instrument).label,
+  ],
+  choiceForNote: (question, note) => noteToDegree(question.voicing.key, note),
+  hasListen: false,
+};
+
+const MODES: Record<ModeId, ModeDefinition> = {
   scaleDegrees,
   intervals,
   chords,
   progressions,
+  dictation,
 };
 
 /** Modes that are built, in `MODE_IDS` order. */

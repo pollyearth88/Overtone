@@ -37,6 +37,15 @@
   --color-danger: #a8322d;
   --color-danger-tint: #f6e4e1;
 
+  /*
+   * On-screen instruments. A piano's black keys are black in both themes —
+   * drawing them in `text` inverted the keyboard in dark mode, since `text`
+   * is cream there. Labels printed on a key use the opposite key colour.
+   */
+  --color-key-white: #fffcf7;
+  --color-key-black: #292d33;
+  --color-key-edge: #968e81;
+
   /* shape — spec: 14-20px on cards and buttons */
   --radius-card: 20px;
   --radius-control: 14px;
@@ -93,6 +102,11 @@
   --color-success-tint: #17291f;
   --color-danger: #e07a6e;
   --color-danger-tint: #2c1b1a;
+
+  /* Ivory dimmed so a lit-up keyboard does not glare; black stays black. */
+  --color-key-white: #d9d2c5;
+  --color-key-black: #0e1013;
+  --color-key-edge: #7a7367;
 }
 
 /* `dark:` utilities follow the attribute, not prefers-color-scheme, so the

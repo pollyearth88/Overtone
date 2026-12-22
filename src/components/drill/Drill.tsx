@@ -13,6 +13,9 @@ import { FeedbackBar } from './FeedbackBar';
 import { PlayButton } from './PlayButton';
 import { SessionSummary } from './SessionSummary';
 import { SlotRow } from './SlotRow';
+import { InputPicker, InstrumentInput } from './InstrumentInput';
+import { answerMarks } from '@/lib/modes/instrumentLabels';
+import { useSettingsStore } from '@/lib/settings/store';
 import { useDrillStore } from '@/lib/session/drillStore';
 import { getMode, type ModeDefinition } from '@/lib/modes/registry';
 import { degreeForShortcut, numberFromKeyCode } from '@/lib/modes/degreeShortcuts';
@@ -214,8 +217,24 @@ export function DrillBody({
   const replayCadence = useDrillStore((state) => state.replayCadence);
   const replayFeedback = useDrillStore((state) => state.replayFeedback);
   const playPart = useDrillStore((state) => state.playPart);
+  const playTap = useDrillStore((state) => state.playTap);
+
+  const answerInput = useSettingsStore((state) => state.settings.answerInput);
+  const instrumentLabels = useSettingsStore((state) => state.settings.instrumentLabels);
+  const updateSettings = useSettingsStore((state) => state.update);
+
+  /** A short line under the instrument: "♭3 isn't unlocked yet". */
+  const [notice, setNotice] = useState<{ text: string; nonce: number } | null>(null);
+  /** The slot last tapped in feedback, tagged with its question. */
+  const [inspected, setInspected] = useState<{ questionId: string; part: number } | null>(null);
 
   const question = questions[index];
+
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), 2200);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   // Clear the shake once its animation has run, so the class comes back off.
   useEffect(() => {
@@ -290,6 +309,37 @@ export function DrillBody({
   // would just race the timer.
   const showNextButton = showFeedback && !(lastAnswer.correct && settings.autoAdvance);
   const slotsFull = parts !== undefined && pending.length === parts.length;
+  const instrumentInput =
+    definition.instrumentInput && answerInput !== 'buttons' ? answerInput : null;
+
+  /**
+   * A note from the piano or fretboard: it always sounds (on the instrument
+   * it was played on), and while asking it also answers — or fills the next
+   * slot — if the degree it lands on is available.
+   */
+  const onInstrumentNote = (note: string) => {
+    void playTap(note, instrumentInput === 'fretboard' ? 'guitar-acoustic' : 'piano');
+    if (phase !== 'asking' || slotsFull) return;
+    const id = definition.choiceForNote?.(question, note) ?? null;
+    if (id === null) return;
+    const choice = question.choices.find((candidate) => candidate.id === id);
+    const name = definition.describe(id).label;
+    if (!choice) {
+      setNotice((previous) => ({
+        text: `${name} isn't one of this level's answers`,
+        nonce: (previous?.nonce ?? 0) + 1,
+      }));
+      return;
+    }
+    if (choice.locked) {
+      setNotice((previous) => ({
+        text: `${name} isn't unlocked yet`,
+        nonce: (previous?.nonce ?? 0) + 1,
+      }));
+      return;
+    }
+    void answer(choice.id);
+  };
 
   const gridProps = {
     choices: question.choices,
@@ -359,7 +409,14 @@ export function DrillBody({
             correct={showFeedback ? parts.map((part) => part.correctChoiceId) : null}
             describe={definition.describe}
             activePart={activePart}
-            onPlayPart={showFeedback ? (part) => void playPart(part) : undefined}
+            onPlayPart={
+              showFeedback
+                ? (part) => {
+                    setInspected({ questionId: question.id, part });
+                    void playPart(part);
+                  }
+                : undefined
+            }
             partName={definition.partName ?? 'Part'}
           />
           {phase === 'asking' ? (
@@ -380,7 +437,35 @@ export function DrillBody({
         </div>
       ) : null}
 
-      {definition.shortcuts === 'degrees' ? (
+      {definition.instrumentInput ? (
+        <InputPicker
+          value={answerInput}
+          onChange={(value) => updateSettings({ answerInput: value })}
+        />
+      ) : null}
+
+      {instrumentInput ? (
+        <div className="flex flex-col gap-1.5">
+          <InstrumentInput
+            input={instrumentInput}
+            musicalKey={question.voicing.key}
+            labels={instrumentLabels}
+            marks={
+              showFeedback
+                ? answerMarks(
+                    question,
+                    lastAnswer,
+                    activePart ?? (inspected?.questionId === question.id ? inspected.part : null),
+                  )
+                : []
+            }
+            onNote={onInstrumentNote}
+          />
+          <p role="status" aria-live="polite" className="text-muted min-h-4 text-center text-xs">
+            {notice?.text ?? ''}
+          </p>
+        </div>
+      ) : definition.shortcuts === 'degrees' ? (
         <DegreeGrid {...gridProps} keyMode={question.voicing.key.mode} />
       ) : (
         <ChoiceGrid {...gridProps} shortcutFor={(_, position) => indexShortcutLabel(position)} />

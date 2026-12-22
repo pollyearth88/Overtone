@@ -69,8 +69,10 @@ export function SlotRow({
               {shown ? shown.label : '·'}
             </span>
             {graded && !isRight ? (
-              <span className="text-muted font-mono text-[11px] leading-none line-through">
-                {value ? describe(value).label : '—'}
+              // Not struck through: a line through a lone "I" or "V" makes it
+              // unreadable. "you: IV" says the same thing legibly.
+              <span className="text-danger font-mono text-[11px] leading-none">
+                you: {value ? describe(value).label : '—'}
               </span>
             ) : shown?.sublabel ? (
               <span className="text-muted text-[10px] leading-none">{shown.sublabel}</span>
