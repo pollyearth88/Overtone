@@ -48,6 +48,7 @@ const { useDrillStore } = await import('./drillStore');
 const { getDataStore } = await import('../data/activeStore');
 const { newSkillProgress } = await import('../learning/progress');
 const { LEVEL_TEST_QUESTION_COUNT, PRACTICE_QUESTION_COUNT } = await import('../learning/mastery');
+const { prepareMixedReview } = await import('../modes/mixedReview');
 
 /** Answers the current question correctly or not, then advances. */
 async function answerAll(correct: (index: number) => boolean) {
@@ -522,6 +523,37 @@ describe('the drill session', () => {
         expect(useDrillStore.getState().activePart).toBeNull();
       } finally {
         vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('mixed review', () => {
+    it('opens one session per mode and records each answer under its own mode', async () => {
+      const store = getDataStore();
+      // Start two modes so they are the ones mixed review draws from.
+      await store.saveSkillProgress(newSkillProgress('scaleDegrees'));
+      await store.saveSkillProgress(newSkillProgress('chords'));
+
+      const prepared = await prepareMixedReview(store, 'mixed-seed', {
+        instruments: ['piano'],
+      });
+      expect(prepared.modes.sort()).toEqual(['chords', 'scaleDegrees']);
+
+      await useDrillStore.getState().startWith(prepared, { mode: 'mixed', seed: 'mixed-seed' });
+      const state = useDrillStore.getState();
+      expect(state.mode).toBe('mixed');
+      expect(Object.keys(state.sessionIds).sort()).toEqual(['chords', 'scaleDegrees']);
+
+      await answerAll(() => true);
+      expect(useDrillStore.getState().phase).toBe('summary');
+
+      for (const [mode, id] of Object.entries(useDrillStore.getState().sessionIds)) {
+        const session = await store.getSession(id!);
+        expect(session?.mode).toBe(mode);
+        expect(session?.endedAt).toBeTruthy();
+        const answers = await store.getSessionAnswers(id!);
+        expect(answers.length).toBeGreaterThan(0);
+        expect(answers.every((answer) => answer.mode === mode)).toBe(true);
       }
     });
   });

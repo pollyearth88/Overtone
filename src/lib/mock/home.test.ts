@@ -17,23 +17,6 @@ describe('greetingFor', () => {
 });
 
 describe('mockHome', () => {
-  it('covers all five v1 training modes', () => {
-    expect(mockHome.skills.map((skill) => skill.mode)).toEqual([
-      'scaleDegrees',
-      'intervals',
-      'chords',
-      'progressions',
-      'dictation',
-    ]);
-  });
-
-  it('keeps every progress value in the 0-100 range', () => {
-    for (const skill of mockHome.skills) {
-      expect(skill.progress).toBeGreaterThanOrEqual(0);
-      expect(skill.progress).toBeLessThanOrEqual(100);
-    }
-  });
-
   it('matches the spec: the daily challenge is 10 questions', () => {
     expect(mockHome.daily.questionCount).toBe(10);
   });

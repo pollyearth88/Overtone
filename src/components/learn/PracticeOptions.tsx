@@ -10,6 +10,7 @@ import { PlayIcon, TargetIcon } from '@/components/ui/icons';
 import { getDataStore } from '@/lib/data/activeStore';
 import { PRACTICE_QUESTION_COUNT, LEVEL_TEST_QUESTION_COUNT } from '@/lib/learning/mastery';
 import { describeItem } from '@/lib/modes/registry';
+import { MIXED_REVIEW_QUESTION_COUNT } from '@/lib/modes/mixedReview';
 import { loadAllSkillViews, type SkillView } from '@/lib/modes/skillView';
 
 /** Up to this many due items are named on a card; the rest are counted. */
@@ -88,8 +89,36 @@ export function PracticeOptions() {
     return <p className="text-muted font-mono text-sm">Loading…</p>;
   }
 
+  const started = skills.filter((skill) => skill.started);
+  const reviewing = started.length > 0 ? started : skills;
+  const dueTotal = reviewing.reduce((sum, skill) => sum + skill.dueItemKeys.length, 0);
+
   return (
     <div className="flex flex-col gap-3">
+      <Card tone="primary">
+        <p className="text-primary-fg/80 font-mono text-xs tracking-wide uppercase">Mixed review</p>
+        <p className="mt-1 text-lg font-semibold">
+          {MIXED_REVIEW_QUESTION_COUNT} questions across{' '}
+          {started.length > 0 ? 'every skill you’ve started' : 'every skill'}
+        </p>
+        <p className="text-primary-fg/80 mt-0.5 text-sm">
+          {dueTotal > 0
+            ? `${dueTotal} item${dueTotal === 1 ? '' : 's'} due for review come first.`
+            : 'Nothing is due right now, so it mixes everything you have unlocked.'}{' '}
+          {reviewing.map((skill) => skill.name).join(' · ')}
+        </p>
+        <Link href="/drill/mixed" className="mt-4 block">
+          <Button
+            fullWidth
+            size="lg"
+            variant="outline"
+            className="bg-primary-fg text-primary border-primary-fg"
+          >
+            <PlayIcon className="size-4" /> Start mixed review
+          </Button>
+        </Link>
+      </Card>
+
       {skills.map((skill) => (
         <ModeCard key={skill.mode} skill={skill} />
       ))}
