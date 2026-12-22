@@ -288,3 +288,45 @@ export function chordBassOffset(quality: ChordQuality, inversion: Inversion = 0)
   const midis = semitones.map((offset, index) => (index < inversion ? offset + 12 : offset));
   return Math.min(...midis);
 }
+
+/**
+ * Letters above the root for each chord tone, per quality: a 3rd is two
+ * letters up, a 5th four, a 7th six, a 9th one (eight, folded into the
+ * octave). `sus4` swaps the 3rd for a 4th, three letters up.
+ */
+const LETTER_STEPS: Record<ChordQuality, readonly number[]> = {
+  maj: TRIAD_LETTER_STEPS,
+  min: TRIAD_LETTER_STEPS,
+  dim: TRIAD_LETTER_STEPS,
+  aug: TRIAD_LETTER_STEPS,
+  sus4: [0, 3, 4],
+  maj7: [0, 2, 4, 6],
+  dom7: [0, 2, 4, 6],
+  min7: [0, 2, 4, 6],
+  m7b5: [0, 2, 4, 6],
+  dim7: [0, 2, 4, 6],
+  minMaj7: [0, 2, 4, 6],
+  maj9: [0, 2, 4, 6, 1],
+  dom9: [0, 2, 4, 6, 1],
+  min9: [0, 2, 4, 6, 1],
+};
+
+function isTriadQuality(quality: ChordQuality): quality is TriadQuality {
+  return quality === 'maj' || quality === 'min' || quality === 'dim' || quality === 'aug';
+}
+
+/**
+ * Every tone of any chord quality, spelled by the letter rule: `C dim7` is
+ * `C Eb Gb Bbb`, `F# aug` is `F# A# C##`.
+ *
+ * Triads go through `triadPitchClasses` — the same spelling the Chord
+ * Flashcards show — so a chord heard in the Chords drill and the same chord on
+ * a flashcard are always written identically. Larger chords apply the same
+ * rule one tone further.
+ */
+export function spelledChordPitchClasses(root: PitchClass, quality: ChordQuality): PitchClass[] {
+  if (isTriadQuality(quality)) return triadPitchClasses(root, quality);
+  const { semitones } = CHORD_QUALITY_SPECS[quality];
+  const steps = LETTER_STEPS[quality];
+  return semitones.map((offset, index) => spellByLetter(root, steps[index] ?? 0, offset));
+}

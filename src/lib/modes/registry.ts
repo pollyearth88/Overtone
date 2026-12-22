@@ -17,6 +17,14 @@ import { keyLabel } from '../theory/keys';
 import { INTERVAL_LABELS, isIntervalId } from '../theory/intervals';
 import { carriesForward, starterCount, levelItems, type LadderLevel } from './ladder';
 import {
+  CHORD_CHOICE_INFO,
+  CHORD_LEVELS,
+  chordLevelSpec,
+  chordUnlockedChoiceIds,
+  chordsGenerator,
+  isChordChoiceId,
+} from './chords';
+import {
   INTERVAL_FEEL,
   INTERVAL_LEVELS,
   intervalLevelSpec,
@@ -165,9 +173,38 @@ const intervals: ModeDefinition = {
   hasListen: false,
 };
 
+const chords: ModeDefinition = {
+  id: 'chords',
+  name: 'Chords',
+  slug: 'chords',
+  generator: chordsGenerator,
+  levels: fromLadder(CHORD_LEVELS),
+  levelChoiceCount: (level) => levelItems(chordLevelSpec(level)).length,
+  carriesForward,
+  starterCount: (level, carried) => starterCount(chordLevelSpec(level), carried),
+  unlockedChoiceIds: chordUnlockedChoiceIds,
+  describe: (id) =>
+    isChordChoiceId(id)
+      ? {
+          label: CHORD_CHOICE_INFO[id].label,
+          sublabel: CHORD_CHOICE_INFO[id].name,
+          feel: CHORD_CHOICE_INFO[id].feel,
+        }
+      : { label: id },
+  referenceLabel: 'Play root',
+  referenceNoun: 'root',
+  questionNoun: 'chord',
+  replayLabel: 'Replay the chord',
+  shortcuts: 'index',
+  instrumentInput: false,
+  chips: (question) => [getInstrument(question.voicing.instrument).label],
+  hasListen: false,
+};
+
 const MODES: Partial<Record<ModeId, ModeDefinition>> = {
   scaleDegrees,
   intervals,
+  chords,
 };
 
 /** Modes that are built, in `MODE_IDS` order. */
