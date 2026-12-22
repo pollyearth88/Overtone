@@ -143,9 +143,10 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 - [ ] The drill has been verified by test and by route smoke-check; the two
       timings are now confirmed by ear, but a full end-to-end session on the new
       level-start behaviour and keyboard mapping has not been played yet.
-- [ ] The shortcut badges assume a physical keyboard. On touch they are noise —
+- [x] The shortcut badges assume a physical keyboard. On touch they are noise —
       worth hiding below `sm:` alongside the hint line once there is a view on
-      how it actually looks on a phone.
+      how it actually looks on a phone. — done in Phase 5 with a `touch:`
+      variant (pointer, not width); badges and hint line both hide.
 - [x] `DEFAULT_DRILL_SETTINGS` hard-codes all five instruments, `autoAdvance`,
       `autoAdvanceMs` and `cadenceGapMs`. Phase 4's Settings page should own all
       four. — done: `lib/settings` owns them, `DrillSettings` is now an alias
@@ -310,13 +311,79 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
       reports "Remote database is up to date."
 - [ ] Add Playwright to CI once `next build` stops exiting on its
       security-upgrade notice (see CLAUDE.md gotcha).
-- [ ] Dark mode draws the piano inverted (black keys in `text`, which is cream
-      in dark). No existing token is dark in both themes. Decide whether to add
-      two alias tokens over existing palette values.
+- [x] Dark mode draws the piano inverted (black keys in `text`, which is cream
+      in dark). — fixed in Phase 5 with `key-white` / `key-black` / `key-edge`
+      tokens, contrast-checked; an e2e test asserts dark-mode black keys.
 - [ ] Listen to "Hear it" on a phone: arpeggio spacing (0.45 s) and chord length
       (1.6 s) were set by reasoning, not by ear.
 - [ ] Phase 7 leaderboard views over `sessions` must exclude
       `chord-flashcards` (`isRankedMode`).
+
+## Phase 5 — Other modes + instruments (done)
+
+### Generalising the drill
+
+- [x] `lib/modes/registry.ts`: a `ModeDefinition` per mode — generator, ladder,
+      describe(), reference button, shortcut scheme, instrument input
+- [x] `lib/modes/ladder.ts`: carry-forward / cold-start / unlocked-set rules
+      shared by the new modes; `pickFavouringDue`
+- [x] `drillStore` runs any mode; multi-part questions (fill, undo, check),
+      every part recorded and reviewed on its own; one session + progress
+      record per mode a session touches
+- [x] `Drill` / `DrillBody`, `ChoiceGrid` (DegreeGrid wraps it), `SlotRow`;
+      `/drill/[mode]` replaces `/drill/scale-degrees` (same URL still works)
+- [x] Positional shortcuts (`1–9 0 Q–I`) for modes without numbered answers
+
+### Modes
+
+- [x] Intervals: P5 vs P8 → + M3, P4 → all in an octave → falling → harmonic →
+      compound. Feedback plays both notes, then together
+- [x] Chords: major vs minor → + dim, aug → 7ths (maj7, 7, m7, m7♭5) →
+      inversions → 9ths. Root reference; feedback chord then arpeggio.
+      Spelling via the flashcards' `triadPitchClasses` (+ letter rule for 7ths/9ths)
+- [x] Progressions: cadence + 4 chords, 4 slots scored per slot. I–IV–V → + vi → + ii → pop/rock patterns → minor keys → borrowed chords. Replay
+      lights each slot in time; any slot replays alone
+- [x] Melodic dictation: 3 by step → 4–5 with skips → two octaves → rhythm.
+      Buttons, piano or fretboard; replay any single note
+
+### Instruments
+
+- [x] Piano extended (not replaced): tap, roving-focus keyboard input, on-key
+      labels, correct/wrong marks. Flashcards unchanged
+- [x] Fretboard: 6 strings, frets 0–12, standard tuning, same input model,
+      44px cells, scrolls sideways
+- [x] Label setting: degrees / solfège / note names / nothing; answer input
+      picked in the drill and remembered (`UserSettings`)
+- [x] Dark-mode piano fix with `key-*` tokens; `pnpm contrast` covers them
+
+### Everywhere else
+
+- [x] Learn tab has a mode picker and a ladder for every mode
+- [x] Home "Your skills" reads real progress for all five; mock rows removed
+- [x] Practice: a card per mode with due items, plus Mixed review
+- [x] Mixed review: due items from every started mode, never Chord Flashcards
+- [x] Shortcut badges and hint line hidden on touch devices
+
+### Tests
+
+- [x] 947 Vitest tests (up from 816): every generator (seeded, in range,
+      correct answers, due-favouring), ladder, registry, mixed review, store
+      multi-part flow, Piano/Fretboard/SlotRow/ChoiceGrid components
+- [x] `e2e/drills.spec.ts`: intervals, progressions slots, dictation on piano,
+      scale degrees on fretboard, touch hiding, dark keys, mixed review — all
+      passing alongside the flashcards spec
+
+### Carried into Phase 6
+
+- [ ] Nothing has been played through by ear yet: interval note lengths, the
+      progression tempo (1.1 s per chord) and gap after the cadence (1.0 s),
+      and dictation's beat (0.62 s) were set by reasoning.
+- [ ] Listen mode only exists for scale degrees.
+- [ ] Rhythm is heard, not graded, on dictation's rhythm rung.
+- [ ] Progressions and dictation use 20 questions like every mode (80–100
+      scored parts) — probably too long for "about five minutes".
+- [ ] Black piano keys are ~32px wide on a phone; check on a real device.
+- [ ] Playwright still is not in CI (the `next` security-notice exit).
 
 ## Carried over / nice to have
 

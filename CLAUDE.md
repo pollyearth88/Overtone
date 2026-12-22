@@ -62,15 +62,22 @@ real phone.
 
 ```
 src/
-  app/            routes: learn, practice, chord-flashcards, play, stats, settings,
-                  challenge/[id], auth
-  components/     ui/ (design-system pieces), drill/, instruments/ (Piano; Fretboard
-                  in Phase 5), flashcards/, home/, settings/ — screen composites
+  app/            routes: learn (?mode=), practice, drill/[mode] (one route for
+                  every mode), drill/mixed, listen/scale-degrees, chord-flashcards,
+                  play, stats, settings, challenge/[id], auth
+  components/     ui/ (design-system pieces), drill/ (Drill + DrillBody for every
+                  mode, ChoiceGrid, SlotRow, InstrumentInput, MixedReview),
+                  instruments/ (Piano, Fretboard), flashcards/, home/, settings/
   lib/audio/      AudioEngine interface + ToneAudioEngine, event types, instrument manifest
-  lib/theory/     notes, keys, degrees, intervals, chords, romanNumerals, voicing, cadence
-  lib/modes/      types.ts (Generator contract), sound.ts ("vary the sound"),
-                  scaleDegrees.ts, chordFlashcards.ts (deck + cards + score, no
-                  Generator); intervals/chords/progressions/dictation in Phase 5
+  lib/theory/     notes, keys, degrees, intervals, chords, romanNumerals, voicing,
+                  cadence, fretboard
+  lib/modes/      types.ts (Generator contract), registry.ts (a ModeDefinition per
+                  mode — the only place that knows what a mode looks like),
+                  ladder.ts (shared carry-forward rules), sound.ts ("vary the
+                  sound"), one generator per mode: scaleDegrees, intervals, chords,
+                  progressions, dictation; mixedReview.ts, skillView.ts (Learn/
+                  Home/Practice numbers), instrumentLabels.ts, degreeShortcuts.ts,
+                  choiceShortcuts.ts; chordFlashcards.ts (deck, no Generator)
   lib/rng.ts      seeded RNG (mulberry32) — generators never touch Math.random
   lib/learning/   adaptive.ts, leitner.ts, mastery.ts, progress.ts (composes them)
   lib/session/    drillStore.ts, flashcardStore.ts — live Zustand sessions
@@ -103,19 +110,20 @@ Defined once in `src/app/globals.css`: light values in `@theme` (emitted on
 compile to `var(--color-*)`, so the UI re-themes with **no `dark:` variants in
 component code**. `next-themes` writes `data-theme`, defaulting to `system`.
 
-| Token                                   | Light                 | Dark                  |
-| --------------------------------------- | --------------------- | --------------------- |
-| `bg`                                    | `#F7F3EA`             | `#14171C`             |
-| `surface`                               | `#FFFCF7`             | `#1C2027`             |
-| `primary` / `primary-fg`                | `#183153` / `#FFFCF7` | `#8FB0DA` / `#14171C` |
-| `accent` (marks)                        | `#B8654B`             | `#D98A6F`             |
-| `accent-strong` (text bg) / `accent-fg` | `#A65B44` / `#FFFCF7` | `#D98A6F` / `#14171C` |
-| `text`                                  | `#292D33`             | `#EDE8DE`             |
-| `muted`                                 | `#6B655C`             | `#A39C90`             |
-| `border`                                | `#DDD6CA`             | `#2E333B`             |
-| `track`                                 | `#E6DFD2`             | `#2A2F37`             |
-| `success` / `success-tint`              | `#2F6B4A` / `#E7F0E8` | `#5FB383` / `#17291F` |
-| `danger` / `danger-tint`                | `#A8322D` / `#F6E4E1` | `#E07A6E` / `#2C1B1A` |
+| Token                                   | Light                             | Dark                              |
+| --------------------------------------- | --------------------------------- | --------------------------------- |
+| `bg`                                    | `#F7F3EA`                         | `#14171C`                         |
+| `surface`                               | `#FFFCF7`                         | `#1C2027`                         |
+| `primary` / `primary-fg`                | `#183153` / `#FFFCF7`             | `#8FB0DA` / `#14171C`             |
+| `accent` (marks)                        | `#B8654B`                         | `#D98A6F`                         |
+| `accent-strong` (text bg) / `accent-fg` | `#A65B44` / `#FFFCF7`             | `#D98A6F` / `#14171C`             |
+| `text`                                  | `#292D33`                         | `#EDE8DE`                         |
+| `muted`                                 | `#6B655C`                         | `#A39C90`                         |
+| `border`                                | `#DDD6CA`                         | `#2E333B`                         |
+| `track`                                 | `#E6DFD2`                         | `#2A2F37`                         |
+| `success` / `success-tint`              | `#2F6B4A` / `#E7F0E8`             | `#5FB383` / `#17291F`             |
+| `danger` / `danger-tint`                | `#A8322D` / `#F6E4E1`             | `#E07A6E` / `#2C1B1A`             |
+| `key-white` / `key-black` / `key-edge`  | `#FFFCF7` / `#292D33` / `#968E81` | `#D9D2C5` / `#0E1013` / `#7A7367` |
 
 Type: **Space Grotesk** (`font-sans`) for UI; **JetBrains Mono** (`font-mono`) for
 labels, levels, timers, scores, chips. Shape: `rounded-card` 20px,
@@ -285,6 +293,40 @@ authenticated, service_role`, so a new function arrives with four grants.
   "security vulnerability" notice**, on every other run. Rerunning works. That
   is also why Playwright is not in CI yet: a fresh runner may hit it each time.
 
+### Phase 5 gotchas
+
+- **A new mode is a `ModeDefinition` in `lib/modes/registry.ts`**, not a new
+  screen. The drill, Learn ladder, Home skills, Practice and mixed review all
+  read the registry. Don't switch on mode ids in components — add a field.
+- **Multi-part questions** (`Question.parts`: progressions, dictation) record
+  one `answers` row _per part_, with the question's time shared evenly. The
+  combo counts whole questions; the summary, level test and adaptive window
+  count parts. `correctChoiceId` is the part ids joined with spaces.
+- `scaleDegrees.ts` keeps its own copy of the ladder rules (and its tests);
+  the four newer modes go through `ladder.ts`. A level that carries nothing in
+  (chord inversions, minor-key progressions) opens with its starter set even
+  when earned.
+- **Ranges are hard limits, so ladders bend to them.** Dictation's two-octave
+  rung is tonic to two octaves up, not "5 below to two octaves": 29 semitones
+  fits no sampled instrument. Progressions pick whichever allowed instrument
+  holds the voiced chords and fall back to piano.
+- Interval item keys carry direction (`intervals:M6:down`); the _answer_ is
+  still `M6`. Summaries group by `itemKey` prefix so `3` in dictation and `3`
+  in scale degrees stay apart in mixed review.
+- The Piano and Fretboard **stop propagation of Enter/Space** on a focused
+  key, so the drill's window-level shortcuts don't also fire. Black keys are
+  ~32px wide on a phone (they are >100px tall); every other target is ≥44px. The
+  fretboard keeps 44px cells by scrolling sideways inside its own container.
+- `touch:` is a custom variant (`(hover: none) and (pointer: coarse)`), not a
+  width breakpoint. Shortcut badges and the hint line use `touch:hidden`.
+- Chord Flashcards is **not** in the registry, which is what keeps it out of
+  mixed review, Learn and Home skills. It still uses the same `Piano`
+  (display-only: no `onKeyPress`, labels in the strip under the keys).
+- A `next dev` you start in the background can outlive its shell: Next then
+  refuses a second dev server in the same folder ("Another next dev server is
+  already running", with its PID). Playwright reuses an existing server on
+  :3100, so start that one if its own `webServer` keeps hitting the notice.
+
 ## Phase status
 
 - [x] **Phase 1 — Foundation.** Scaffold, design tokens, base UI, app shell, Home
@@ -306,8 +348,13 @@ authenticated, service_role`, so a new function arrives with four grants.
       triad flashcards, 7 deck modes, SVG `Piano` answer panel, "Hear it", per-mode
       score/streak, recorded as `chord-flashcards` practice sessions, kept off
       every competitive surface. First Playwright spec.
-- [ ] **Phase 5 — Other modes + instruments.** Intervals, chords, progressions,
-      dictation; SVG Piano and Fretboard; mixed review.
+- [x] **Phase 5 — Other modes + instruments.** Intervals (6 rungs), chords (5),
+      progressions (6, four slots scored per slot), melodic dictation (4) — all
+      through one generic drill fed by a mode registry. The flashcards' Piano
+      became playable (tap, roving-focus keyboard, label modes) and a Fretboard
+      was added; scale degrees and dictation can be answered on either. Dark-mode
+      piano fixed with `key-*` tokens; shortcut hints hidden on touch. Mixed
+      review across every started mode. Learn, Home and Practice cover all five.
 - [ ] **Phase 6 — Placement test, daily challenge, streaks.** Onboarding, adaptive
       placement, server-scored daily challenge, streaks with freezes, reminders.
 - [ ] **Phase 7 — Async challenges, friends, leaderboards.** Share links, friends,

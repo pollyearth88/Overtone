@@ -18,18 +18,15 @@ music logic and persistence can each change without a rewrite.
 
 ## Current phase
 
-**Phase 4 — Accounts and synced progress: complete.** Progress now follows the
-user. Eleven tables with row-level security proved two independent ways, email
-magic-link and Google sign-in, a `SupabaseStore` the app cannot tell apart from
-`LocalStore`, an offline queue, an idempotent merge of a device's progress into
-an account, and a Settings page that owns the drill preferences Phase 3
-hard-coded.
+**Phase 5 — Other modes + instruments: complete.** All five ear-training
+modes run through one drill: intervals, chords, progressions and melodic
+dictation joined scale degrees as `ModeDefinition`s in a registry, and the
+drill, Learn, Home, Practice and mixed review all read that registry. The
+Chord Flashcards piano became a playable input with label modes, a fretboard
+was added, and scale degrees and dictation can be answered on either.
 
-Next up is **Phase 5 — the other four modes and the on-screen instruments**
-(`docs/SPEC.md` → "Prompt 5"): intervals, chords, progressions and dictation
-generators behind the existing `Generator` contract, an SVG piano and fretboard,
-and a mixed-review session. The drill screen is generalised rather than
-duplicated.
+Next up is **Phase 6 — placement test, daily challenge and streaks**
+(`docs/SPEC.md` → "Prompt 6").
 
 ## Decisions made in Phase 1
 
@@ -174,6 +171,43 @@ Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
 - **Feature id `chord-flashcards`, mode id `chord-flashcards`** — as asked,
   though existing ids are `mode:camelCase` / `camelCase`.
 
+## Decisions made in Phase 5
+
+- **A registry, not a drill per mode.** Each mode is a `ModeDefinition`
+  (generator, ladder, how an answer reads, shortcut scheme, reference button,
+  whether an instrument can answer). The generic `Drill` lays those out. The
+  spec asked for exactly this ("each mode just supplies its generator, answer
+  layout and feedback text"), and it is also why mixed review was cheap: it
+  is the same `DrillBody` fed a different question list.
+- **Multi-part answers are scored per part.** A progression's four chords and
+  a melody's notes are each one `answers` row with its own `itemKey`, so
+  spaced review learns "your `vi` is weak", not "pattern 7 is weak". The
+  question still counts once for the combo.
+- **The last progression rung is split in two** — minor keys (5), borrowed
+  chords (6). Asked together they would share one grid of fourteen numerals,
+  half of which could never be right in the key being played.
+- **Chord inversions are their own question** ("which inversion?"), on major
+  and minor triads only. Quality × inversion would be 12+ buttons for a skill
+  that is really about the bass note.
+- **Dictation grades degrees, not rhythm.** The rhythm rung makes the melody
+  harder to hear; entering durations would need a different input entirely.
+  Two-octave dictation is tonic to two octaves up, because a fifth below on
+  top of that is wider than any sampled instrument.
+- **Instrument input answers by pitch class.** A piano key or fret maps to a
+  degree through the question's key; octave is not graded, the same call scale
+  degrees makes on its two-octave rung. The piano is one octave (C4–B4) so the
+  white keys are ~51px on a phone; the fretboard keeps 44px cells and scrolls.
+- **Labels and input are settings.** `instrumentLabels` (degrees, solfège,
+  note names, nothing) and `answerInput` (buttons, piano, fretboard) live in
+  `UserSettings`, so they sync with the profile like the other drill
+  preferences. The input is picked in the drill; labels in Settings.
+- **The piano was extended, not replaced.** Display-only use (no
+  `onKeyPress`) renders exactly what the flashcards had, plus the `key-*`
+  tokens that fix dark mode.
+- **Mixed review takes modes you've started**, or all five at level 1 if you
+  have started none, so the button is never a dead end. It leans on due items
+  at 0.9 rather than practice's 0.6 — bringing them back is its whole job.
+
 ## Open questions
 
 - The dark palette is the spec's untested proposal. Now that it runs, does it
@@ -198,6 +232,17 @@ Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
 - Row-level security is proved, but the Google OAuth provider and the magic-link
   email template are dashboard settings — neither is exercised by any automated
   test. Phase 8's Playwright run is the first thing that could cover them.
+
+- Listen mode exists only for scale degrees. The spec's "every mode follows
+  the same loop" includes it; intervals and chords would be easy, progressions
+  and dictation need a labelled-in-time display. Not asked for by Prompt 5.
+- Rhythm in dictation is heard, not graded. If rhythm dictation matters, it
+  needs its own input (tap the rhythm) — probably a v2 idea.
+- Black piano keys are ~32px wide on a phone (they are >100px tall). Every
+  other target is ≥44px; worth checking on a real phone whether they feel small.
+- Progression and dictation sessions are 20 questions like every mode, which
+  is 80–100 scored parts. That may be long; the spec's "about five minutes"
+  probably wants fewer questions for these two.
 
 Resolved in Phase 2: the sample-set licence review (all CC BY 3.0 via
 tonejs-instruments — see `docs/CREDITS.md`, which also records why Salamander

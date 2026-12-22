@@ -25,6 +25,9 @@ Tokens live in one place: `src/app/globals.css`. Nothing else hard-codes a colou
 | `success-tint`  | Correct answer background                  | `#E7F0E8` | `#17291F` |
 | `danger`        | Wrong answer                               | `#A8322D` | `#E07A6E` |
 | `danger-tint`   | Wrong answer background                    | `#F6E4E1` | `#2C1B1A` |
+| `key-white`     | Piano white keys; text on black keys       | `#FFFCF7` | `#D9D2C5` |
+| `key-black`     | Piano black keys; text on white keys       | `#292D33` | `#0E1013` |
+| `key-edge`      | Outline between white keys                 | `#968E81` | `#7A7367` |
 
 `primary-fg`, `accent-fg`, `success-tint` and `danger-tint` are additions to the
 spec's table — the spec gives the tints in its `success`/`danger` rows and names
@@ -35,6 +38,14 @@ darkened `muted`: `#FFFCF7` on the spec's `#B8654B` measures **4.10:1**, under
 the 4.5:1 floor. `#A65B44` is the same hue darkened 10% and measures 4.88:1.
 Use `accent` for icons and marks (3:1 applies), `accent-strong` whenever accent
 is behind text. Dark mode needs no change, so both tokens share `#D98A6F`.
+
+The three `key-*` tokens exist because a piano is the one thing that must
+_not_ invert in dark mode. The keyboard used to draw black keys in `text`,
+which is cream in dark, so the whole instrument came out as a negative. Black
+keys are now near-black in both themes and white keys a dimmed ivory in dark,
+so a lit keyboard doesn't glare. Labels printed on a key use the opposite key
+colour (13:1 either way); `key-edge` clears 3:1 against `key-white`, the
+non-text floor for an interactive shape.
 
 Run `pnpm contrast` to re-measure every text pair; it is part of CI. Changing a
 token without running it is how the floor quietly breaks.
@@ -53,6 +64,13 @@ token without running it is how the floor quietly breaks.
 
 Adding a colour means adding a token in both blocks and a row above — never a
 hex value in a component.
+
+## Touch devices
+
+`touch:` is a custom variant for `(hover: none) and (pointer: coarse)`.
+Keyboard-shortcut badges and the shortcut hint line use `touch:hidden`. It is
+keyed on the pointer rather than the width, because a narrow desktop window
+still has a keyboard and a tablet in landscape still doesn't.
 
 ## Type
 
