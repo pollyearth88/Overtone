@@ -3,13 +3,19 @@
 import { Button } from '@/components/ui/Button';
 import { CheckIcon, XIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
-import { DEGREE_FEEL, degreeLabel, isDegree, solfege } from '@/lib/theory/degrees';
+import type { ChoiceDescription } from '@/lib/modes/registry';
 
 export interface FeedbackBarProps {
   correct: boolean;
-  correctId: string;
-  chosenId: string;
+  /** The right answer, as the mode describes it. */
+  target: ChoiceDescription;
+  /** What was picked. Ignored when correct. */
+  picked?: ChoiceDescription;
   responseMs: number;
+  /** What was actually played, e.g. `Rising · C4 → G4`. */
+  revealText?: string;
+  /** For multi-part questions: how many slots were right. */
+  partScore?: { correct: number; total: number };
   /** Shown when the adaptive rule just earned a new answer choice. */
   unlockedChoice?: boolean;
   onNext: () => void;
@@ -17,14 +23,14 @@ export interface FeedbackBarProps {
   showNext?: boolean;
 }
 
-function describe(id: string): { label: string; solfege: string; feel: string } {
-  // Guards against an id from a future mode that isn't a scale degree.
-  if (!isDegree(id)) return { label: id, solfege: '', feel: '' };
-  return { label: degreeLabel(id), solfege: solfege(id), feel: DEGREE_FEEL[id] };
-}
-
 function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function describeInline(description: ChoiceDescription): string {
+  return description.sublabel
+    ? `${description.label} · ${description.sublabel}`
+    : description.label;
 }
 
 /**
@@ -32,21 +38,20 @@ function formatSeconds(ms: number): string {
  *
  * Never colour alone: right gets a check icon plus the word, wrong gets an X
  * plus the correct answer spelled out. The one-line "feel" description is the
- * part that actually teaches — naming the sensation is what makes a degree
- * stick, so it shows on right answers too, not just wrong ones.
+ * part that actually teaches — naming the sensation is what makes it stick, so
+ * it shows on right answers too, not just wrong ones.
  */
 export function FeedbackBar({
   correct,
-  correctId,
-  chosenId,
+  target,
+  picked,
   responseMs,
+  revealText,
+  partScore,
   unlockedChoice = false,
   onNext,
   showNext = true,
 }: FeedbackBarProps) {
-  const target = describe(correctId);
-  const picked = describe(chosenId);
-
   return (
     <div
       role="status"
@@ -69,24 +74,32 @@ export function FeedbackBar({
 
         <div className="min-w-0 flex-1">
           <p className={cn('font-medium', correct ? 'text-success' : 'text-danger')}>
-            {correct ? 'Correct' : 'Not quite'} —{' '}
-            <span className="font-mono">
-              {target.label}
-              {target.solfege ? ` · ${target.solfege}` : ''}
-            </span>
+            {correct ? 'Correct' : 'Not quite'}
+            {partScore ? (
+              <span className="font-mono">
+                {' '}
+                — {partScore.correct} of {partScore.total} right
+              </span>
+            ) : (
+              <>
+                {' '}
+                — <span className="font-mono">{describeInline(target)}</span>
+              </>
+            )}
             {correct ? (
               <span className="text-muted font-mono text-sm"> · {formatSeconds(responseMs)}</span>
             ) : null}
           </p>
 
-          {!correct ? (
+          {!correct && picked && !partScore ? (
             <p className="text-muted mt-0.5 text-sm">
-              You chose <span className="font-mono">{picked.label}</span>
-              {picked.solfege ? ` · ${picked.solfege}` : ''}
+              You chose <span className="font-mono">{describeInline(picked)}</span>
             </p>
           ) : null}
 
-          {target.feel ? <p className="mt-1 text-sm">{target.feel}</p> : null}
+          {revealText ? <p className="text-muted mt-0.5 font-mono text-xs">{revealText}</p> : null}
+
+          {target.feel && !partScore ? <p className="mt-1 text-sm">{target.feel}</p> : null}
 
           {unlockedChoice ? (
             <p className="text-accent-strong mt-1.5 text-sm font-medium">

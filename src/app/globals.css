@@ -99,6 +99,14 @@
    manual override in Settings wins over the OS setting. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
+/*
+ * `touch:` — a device whose main pointer is a finger. Keyboard-shortcut badges
+ * and hints are noise there, so they hide with `touch:hidden`. Keyed on the
+ * pointer, not the width: a narrow desktop window still has a keyboard, and a
+ * tablet in landscape still does not.
+ */
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+
 :root {
   color-scheme: light;
 }

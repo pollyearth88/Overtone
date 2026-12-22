@@ -1,0 +1,445 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
+import { ChoiceGrid } from './ChoiceGrid';
+import { DegreeGrid } from './DegreeGrid';
+import { DrillHeader } from './DrillHeader';
+import { FeedbackBar } from './FeedbackBar';
+import { PlayButton } from './PlayButton';
+import { SessionSummary } from './SessionSummary';
+import { SlotRow } from './SlotRow';
+import { useDrillStore } from '@/lib/session/drillStore';
+import { getMode, type ModeDefinition } from '@/lib/modes/registry';
+import { degreeForShortcut, numberFromKeyCode } from '@/lib/modes/degreeShortcuts';
+import { indexFromKeyCode, indexShortcutLabel } from '@/lib/modes/choiceShortcuts';
+import type { ModeId, Question } from '@/lib/modes/types';
+import { ADAPTIVE_MIN_ACCURACY, ADAPTIVE_WINDOW } from '@/lib/learning/adaptive';
+
+export interface DrillProps {
+  mode: ModeId;
+  level: number;
+  kind: 'practice' | 'test';
+}
+
+/** Matches `--animate-shake` in globals.css. */
+const SHAKE_MS = 320;
+
+/** Which choice a key press means for this question, or `null`. */
+function choiceForKey(
+  definition: ModeDefinition,
+  question: Question,
+  event: KeyboardEvent,
+): string | null {
+  if (definition.shortcuts === 'degrees') {
+    const number = numberFromKeyCode(event.code);
+    if (number === null) return null;
+    return degreeForShortcut(number, event.shiftKey, question.voicing.key.mode);
+  }
+  if (event.shiftKey) return null;
+  const index = indexFromKeyCode(event.code);
+  return index === null ? null : (question.choices[index]?.id ?? null);
+}
+
+/**
+ * The drill screen, for every mode. The mode supplies its generator, answer
+ * layout and feedback text through its `ModeDefinition`; this component only
+ * lays them out and wires the keyboard.
+ */
+export function Drill({ mode, level, kind }: DrillProps) {
+  const definition = getMode(mode);
+  const router = useRouter();
+  const [shake, setShake] = useState<{ id: string | null; nonce: number }>({
+    id: null,
+    nonce: 0,
+  });
+
+  const start = useDrillStore((state) => state.start);
+  const reset = useDrillStore((state) => state.reset);
+
+  // One session per mount. `reset` on unmount stops any audio still sounding.
+  useEffect(() => {
+    void start({ mode, level, kind });
+    return () => reset();
+  }, [start, reset, mode, level, kind]);
+
+  useDrillKeyboard(setShake);
+
+  const close = () => {
+    reset();
+    router.push(`/learn?mode=${definition.slug}`);
+  };
+
+  return (
+    <DrillBody
+      title={definition.name}
+      level={level}
+      kind={kind}
+      maxLevel={definition.generator.maxLevel}
+      shake={shake}
+      setShake={setShake}
+      onClose={close}
+      onRestart={(nextKind) => void start({ mode, level, kind: nextKind })}
+    />
+  );
+}
+
+type ShakeState = { id: string | null; nonce: number };
+type SetShake = (update: (previous: ShakeState) => ShakeState) => void;
+
+/**
+ * Keyboard shortcuts, registered on `window` because the drill has nothing that
+ * holds focus. Space replays the question, C the reference, Enter checks or
+ * advances, Backspace takes back a slot; everything else is the mode's
+ * answer scheme. Each question's own mode decides, so mixed review works.
+ */
+export function useDrillKeyboard(setShake: SetShake) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Shift is part of the degree chord, so only the other modifiers bail.
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const target = event.target;
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return;
+        // A focused button already answers Enter and Space itself.
+        if ((event.key === 'Enter' || event.key === ' ') && tag === 'BUTTON') return;
+      }
+
+      const state = useDrillStore.getState();
+      const current = state.questions[state.index];
+      if (!current) return;
+      const definition = getMode(current.mode);
+
+      if (event.key === ' ') {
+        event.preventDefault();
+        void state.replayNote();
+        return;
+      }
+      if ((event.key === 'c' || event.key === 'C') && definition.referenceLabel) {
+        event.preventDefault();
+        void state.replayCadence();
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (state.phase === 'feedback') void state.next();
+        else if (current.parts && state.pending.length === current.parts.length) {
+          void state.submitParts();
+        }
+        return;
+      }
+      if (event.key === 'Backspace') {
+        if (current.parts) {
+          event.preventDefault();
+          state.undoPart();
+        }
+        return;
+      }
+
+      if (state.phase !== 'asking') return;
+
+      const id = choiceForKey(definition, current, event);
+      if (!id) return;
+      const choice = current.choices.find((candidate) => candidate.id === id);
+      // Not on this level at all: not our key press.
+      if (!choice) return;
+
+      event.preventDefault();
+
+      if (choice.locked) {
+        // Say "not yet" rather than silently swallowing the press.
+        setShake((previous) => ({ id: choice.id, nonce: previous.nonce + 1 }));
+        return;
+      }
+
+      void state.answer(choice.id);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [setShake]);
+}
+
+export interface DrillBodyProps {
+  title: string;
+  level: number;
+  kind: 'practice' | 'test';
+  /** `null` for a session with no level test (mixed review). */
+  maxLevel: number | null;
+  shake: ShakeState;
+  setShake: (value: ShakeState) => void;
+  onClose: () => void;
+  onRestart: (kind: 'practice' | 'test') => void;
+}
+
+/** Everything below the session lifecycle — shared with mixed review. */
+export function DrillBody({
+  title,
+  level,
+  kind,
+  maxLevel,
+  shake,
+  setShake,
+  onClose,
+  onRestart,
+}: DrillBodyProps) {
+  const phase = useDrillStore((state) => state.phase);
+  const error = useDrillStore((state) => state.error);
+  const questions = useDrillStore((state) => state.questions);
+  const index = useDrillStore((state) => state.index);
+  const answers = useDrillStore((state) => state.answers);
+  const pending = useDrillStore((state) => state.pending);
+  const combo = useDrillStore((state) => state.combo);
+  const bestCombo = useDrillStore((state) => state.bestCombo);
+  const lastAnswer = useDrillStore((state) => state.lastAnswer);
+  const unlockedChoice = useDrillStore((state) => state.unlockedChoice);
+  const isPlaying = useDrillStore((state) => state.isPlaying);
+  const activePart = useDrillStore((state) => state.activePart);
+  const settings = useDrillStore((state) => state.settings);
+  const testPassed = useDrillStore((state) => state.testPassed);
+  const unlockedLevel = useDrillStore((state) => state.unlockedLevel);
+
+  const answer = useDrillStore((state) => state.answer);
+  const undoPart = useDrillStore((state) => state.undoPart);
+  const submitParts = useDrillStore((state) => state.submitParts);
+  const next = useDrillStore((state) => state.next);
+  const finish = useDrillStore((state) => state.finish);
+  const replayNote = useDrillStore((state) => state.replayNote);
+  const replayCadence = useDrillStore((state) => state.replayCadence);
+  const replayFeedback = useDrillStore((state) => state.replayFeedback);
+  const playPart = useDrillStore((state) => state.playPart);
+
+  const question = questions[index];
+
+  // Clear the shake once its animation has run, so the class comes back off.
+  useEffect(() => {
+    if (shake.id === null) return;
+    const timer = setTimeout(() => setShake({ id: null, nonce: 0 }), SHAKE_MS);
+    return () => clearTimeout(timer);
+  }, [shake, setShake]);
+
+  /**
+   * Plays whichever question has just become current.
+   *
+   * This is the *only* place a question is played automatically — the store
+   * deliberately does not play on advancing, or every question after the first
+   * would sound twice. Keyed on the question id so a re-render mid-question
+   * does not replay it.
+   */
+  const questionId = question?.id;
+  useEffect(() => {
+    if (phase !== 'asking' || questionId === undefined) return;
+    void useDrillStore.getState().playQuestion();
+  }, [phase, questionId]);
+
+  if (phase === 'error') {
+    return (
+      <main id="main" className="pt-2">
+        <h1 className="text-xl font-semibold">Could not start the drill</h1>
+        <Card className="border-danger/40 mt-4">
+          <p className="text-sm">{error ?? 'Something went wrong.'}</p>
+        </Card>
+        <Button className="mt-4" onClick={() => onRestart(kind)}>
+          Try again
+        </Button>
+      </main>
+    );
+  }
+
+  if (phase === 'summary') {
+    return (
+      <SessionSummary
+        answers={answers}
+        heading={
+          maxLevel === null
+            ? title
+            : `${title} · level ${level} ${kind === 'test' ? 'test' : 'practice'}`
+        }
+        level={level}
+        maxLevel={maxLevel}
+        bestCombo={bestCombo}
+        kind={kind}
+        passed={testPassed}
+        unlockedLevel={unlockedLevel}
+        onPracticeAgain={() => onRestart('practice')}
+        onTakeTest={() => onRestart('test')}
+      />
+    );
+  }
+
+  if (phase === 'loading' || !question) {
+    return (
+      <main id="main" className="pt-2">
+        <p className="text-muted font-mono text-sm">Loading sounds…</p>
+      </main>
+    );
+  }
+
+  const definition = getMode(question.mode);
+  const parts = question.parts;
+  const unlockedCount = question.choices.filter((choice) => !choice.locked).length;
+  const lockedCount = question.choices.length - unlockedCount;
+  const showFeedback = phase === 'feedback' && lastAnswer !== null;
+  // Auto-advance handles the Next button on a correct answer, so showing one
+  // would just race the timer.
+  const showNextButton = showFeedback && !(lastAnswer.correct && settings.autoAdvance);
+  const slotsFull = parts !== undefined && pending.length === parts.length;
+
+  const gridProps = {
+    choices: question.choices,
+    onAnswer: (choiceId: string) => void answer(choiceId),
+    disabled: phase !== 'asking' || slotsFull,
+    // A multi-part answer is shown in the slots, not on the grid.
+    correctId: showFeedback && !parts ? lastAnswer.correctId : null,
+    chosenId: showFeedback && !parts ? lastAnswer.chosenId : null,
+    shakeId: shake.id,
+    shakeNonce: shake.nonce,
+  };
+
+  const partScore =
+    showFeedback && lastAnswer.parts
+      ? {
+          correct: lastAnswer.parts.filter((part) => part.correct).length,
+          total: lastAnswer.parts.length,
+        }
+      : undefined;
+
+  return (
+    <main id="main" className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 pt-1">
+      <DrillHeader
+        questionNumber={index + 1}
+        questionCount={questions.length}
+        combo={combo}
+        onClose={onClose}
+      />
+
+      <div className="flex flex-wrap gap-2">
+        {maxLevel === null ? <Chip>{definition.name}</Chip> : null}
+        {definition.chips(question).map((chip) => (
+          <Chip key={chip}>{chip}</Chip>
+        ))}
+        <Chip>
+          {index + 1}/{questions.length}
+        </Chip>
+        {kind === 'test' ? <Chip tone="accent">Level {level} test</Chip> : null}
+      </div>
+
+      <div className="flex flex-col items-center gap-3 py-2">
+        <PlayButton
+          onClick={() => void replayNote()}
+          isPlaying={isPlaying}
+          label={definition.replayLabel}
+        />
+        {definition.referenceLabel ? (
+          <Button
+            variant="ghost"
+            onClick={() => void replayCadence()}
+            disabled={question.reference.length === 0}
+          >
+            {definition.referenceLabel}
+          </Button>
+        ) : null}
+      </div>
+
+      <h1 className="text-center text-lg font-semibold">{question.promptText}</h1>
+
+      {parts ? (
+        <div className="flex flex-col items-center gap-2">
+          <SlotRow
+            count={parts.length}
+            entered={
+              showFeedback ? (lastAnswer.parts?.map((part) => part.chosenId) ?? []) : pending
+            }
+            correct={showFeedback ? parts.map((part) => part.correctChoiceId) : null}
+            describe={definition.describe}
+            activePart={activePart}
+            onPlayPart={showFeedback ? (part) => void playPart(part) : undefined}
+            partName={definition.partName ?? 'Part'}
+          />
+          {phase === 'asking' ? (
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={undoPart}
+                disabled={pending.length === 0}
+                aria-label="Undo the last entry"
+              >
+                Undo
+              </Button>
+              <Button onClick={() => void submitParts()} disabled={!slotsFull}>
+                Check
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {definition.shortcuts === 'degrees' ? (
+        <DegreeGrid {...gridProps} keyMode={question.voicing.key.mode} />
+      ) : (
+        <ChoiceGrid {...gridProps} shortcutFor={(_, position) => indexShortcutLabel(position)} />
+      )}
+
+      {lockedCount > 0 ? (
+        <p className="text-muted text-center text-xs">
+          {unlockedCount} of {question.choices.length} unlocked — get{' '}
+          {Math.round(ADAPTIVE_MIN_ACCURACY * 100)}% over {ADAPTIVE_WINDOW} answers to unlock the
+          next one
+        </p>
+      ) : null}
+
+      <p className="text-muted touch:hidden text-center text-xs" data-shortcut-hint>
+        {shortcutHint(definition, parts !== undefined)}
+      </p>
+
+      <div className="mt-auto pt-2">
+        {showFeedback ? (
+          <div className="flex flex-col gap-2">
+            <FeedbackBar
+              correct={lastAnswer.correct}
+              target={definition.describe(lastAnswer.correctId)}
+              picked={definition.describe(lastAnswer.chosenId)}
+              responseMs={lastAnswer.responseMs}
+              revealText={question.revealText}
+              partScore={partScore}
+              unlockedChoice={unlockedChoice}
+              onNext={() => void next()}
+              showNext={showNextButton}
+            />
+            <Button variant="ghost" fullWidth onClick={() => void replayFeedback()}>
+              Hear it again
+            </Button>
+          </div>
+        ) : kind === 'test' ? (
+          <p className="text-muted text-center text-xs">No feedback during a test</p>
+        ) : (
+          <Button variant="ghost" fullWidth onClick={() => void finish()}>
+            End session early
+          </Button>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function shortcutHint(definition: ModeDefinition, multiPart: boolean): string {
+  const answerKeys =
+    definition.shortcuts === 'degrees'
+      ? 'Number = degree · Shift = altered'
+      : 'Keys in the corners answer';
+  return [
+    answerKeys,
+    `Space replays the ${definition.questionNoun}`,
+    definition.referenceNoun ? `C replays the ${definition.referenceNoun}` : null,
+    multiPart ? 'Backspace undoes · Enter checks' : null,
+    'Enter for next',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}

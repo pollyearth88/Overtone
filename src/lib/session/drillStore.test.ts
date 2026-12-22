@@ -396,4 +396,43 @@ describe('the drill session', () => {
       expect(second).toEqual(first);
     });
   });
+
+  describe('other modes', () => {
+    it('runs an interval session through the same store', async () => {
+      await useDrillStore
+        .getState()
+        .start({ mode: 'intervals', level: 2, kind: 'practice', seed: 'iv' });
+      const state = useDrillStore.getState();
+      expect(state.phase).toBe('asking');
+      expect(state.mode).toBe('intervals');
+      expect(state.questions.every((question) => question.mode === 'intervals')).toBe(true);
+
+      const session = await getDataStore().getSession(state.sessionId!);
+      expect(session?.mode).toBe('intervals');
+    });
+
+    it('records interval answers and progress under the interval mode', async () => {
+      await useDrillStore
+        .getState()
+        .start({ mode: 'intervals', level: 1, kind: 'practice', seed: 'iv' });
+      await answerAll(() => true);
+
+      const store = getDataStore();
+      const progress = await store.getSkillProgress('intervals');
+      expect(progress?.level).toBe(1);
+      expect(await store.getSkillProgress('scaleDegrees')).toBeNull();
+      const stats = await store.getItemStats('intervals');
+      expect(stats.length).toBeGreaterThan(0);
+      expect(stats.every((stat) => stat.itemKey.startsWith('intervals:'))).toBe(true);
+    });
+
+    it('passes an interval level test and opens the next level', async () => {
+      await useDrillStore
+        .getState()
+        .start({ mode: 'intervals', level: 1, kind: 'test', seed: 't' });
+      await answerAll(() => true);
+      expect(useDrillStore.getState().testPassed).toBe(true);
+      expect(useDrillStore.getState().unlockedLevel).toBe(2);
+    });
+  });
 });

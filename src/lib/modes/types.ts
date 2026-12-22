@@ -112,6 +112,31 @@ export interface GeneratorInput {
    * when it can, so missed items come back sooner.
    */
   dueItemKeys?: readonly string[];
+  /**
+   * How hard to lean on `dueItemKeys`, 0-1. Defaults to 0.6 — due items come
+   * back, but a session that only asks your worst items is demoralising.
+   * Mixed review raises it, because pulling due items is its whole job.
+   */
+  dueWeight?: number;
+}
+
+/** The default for `GeneratorInput.dueWeight`. */
+export const DEFAULT_DUE_WEIGHT = 0.6;
+
+/**
+ * One scored slot of a multi-part question: a chord of a progression, a note
+ * of a dictated melody. Every part shares the question's `choices`.
+ */
+export interface QuestionPart {
+  correctChoiceId: string;
+  /** Spaced-review key for this part alone, e.g. `progressions:vi`. */
+  itemKey: string;
+  /** This part on its own, for "replay just this one". */
+  audio: readonly AudioEvent[];
+  /** Seconds from the start of `Question.audio` at which this part sounds. */
+  time: number;
+  /** The pitch, for parts that are single notes — lets an on-screen instrument show it. */
+  note?: string;
 }
 
 export interface AnswerChoice {
@@ -151,12 +176,19 @@ export interface Question {
   /**
    * The cadence, tonic or chord root that frames the question.
    *
-   * Always populated, even when it will not be played automatically — the
-   * drill's "Replay cadence" button needs something to play, and a level that
-   * withholds the cadence is withholding it from the *automatic* playback, not
-   * from a user who asks.
+   * Populated whenever the mode has a reference, even when it will not be
+   * played automatically — the drill's "Replay cadence" button needs something
+   * to play, and a level that withholds the cadence is withholding it from the
+   * *automatic* playback, not from a user who asks. Empty for modes with no
+   * reference at all (intervals: the first note *is* the reference).
    */
   reference: readonly AudioEvent[];
+  /**
+   * Minimum seconds between the reference and the question when both play.
+   * The user's cadence-gap setting applies on top; a progression needs more
+   * air than that so it doesn't sound like the cadence continuing.
+   */
+  referenceGap?: number;
   /**
    * Whether the drill should play `reference` before the question without being
    * asked. False on levels that exist to take the cadence away.
@@ -166,7 +198,24 @@ export interface Question {
   separator: readonly AudioEvent[];
   /** Replayed on answering — the target next to its reference. */
   feedbackAudio: readonly AudioEvent[];
+  /**
+   * For multi-part questions: seconds into `feedbackAudio` at which each part
+   * sounds, so the drill can light each slot in time with the replay.
+   */
+  feedbackPartTimes?: readonly number[];
+  /**
+   * What was actually played, spelled out for the feedback bar: `C4 → G4`,
+   * `E♭m — E♭ G♭ B♭`. Optional; scale degrees have nothing to add.
+   */
+  revealText?: string;
+  /**
+   * Present for questions answered in several slots. When set, the question
+   * is right only if every part is, and each part is recorded and reviewed on
+   * its own — the spec's "score each slot".
+   */
+  parts?: readonly QuestionPart[];
   choices: readonly AnswerChoice[];
+  /** For multi-part questions, the part ids joined with spaces. */
   correctChoiceId: string;
   /**
    * Spaced-review key. Identifies *what was tested*, not this particular

@@ -12,12 +12,15 @@ import {
   weakestItems,
   type BreakdownAnswer,
 } from '@/lib/learning/mastery';
-import { degreeLabel, isDegree, solfege } from '@/lib/theory/degrees';
-import { MAX_SCALE_DEGREE_LEVEL } from '@/lib/modes/scaleDegrees';
+import { describeItem } from '@/lib/modes/registry';
 
 export interface SessionSummaryProps {
   answers: readonly BreakdownAnswer[];
+  /** Shown above the title, e.g. `Intervals · level 2 practice`. */
+  heading: string;
   level: number;
+  /** The mode's last level, or `null` when there is no level test (mixed review). */
+  maxLevel: number | null;
   bestCombo: number;
   kind: 'practice' | 'test';
   /** Test only. */
@@ -27,13 +30,35 @@ export interface SessionSummaryProps {
   onTakeTest: () => void;
 }
 
-function label(id: string): string {
-  return isDegree(id) ? `${degreeLabel(id)} · ${solfege(id)}` : id;
+/** How an item reads. The mode comes from the itemKey, so mixed review works too. */
+function label(itemKey: string, id: string): string {
+  const description = describeItem(itemKey, id);
+  return description.sublabel
+    ? `${description.label} · ${description.sublabel}`
+    : description.label;
+}
+
+/**
+ * Groups by item rather than by answer id, so `3` in dictation and `3` in
+ * scale degrees stay apart in a mixed review. In a single mode the two are
+ * the same thing.
+ */
+function byItem(answers: readonly BreakdownAnswer[]): BreakdownAnswer[] {
+  return answers.map((answer) => ({
+    ...answer,
+    correctId: `${answer.itemKey.split(':')[0]}|${answer.correctId}`,
+  }));
+}
+
+function idOf(grouped: string): string {
+  return grouped.slice(grouped.indexOf('|') + 1);
 }
 
 export function SessionSummary({
   answers,
+  heading,
   level,
+  maxLevel,
   bestCombo,
   kind,
   passed = null,
@@ -42,16 +67,14 @@ export function SessionSummary({
   onTakeTest,
 }: SessionSummaryProps) {
   const summary = summariseAnswers(answers);
-  const weakest = weakestItems(answers);
+  const weakest = weakestItems(byItem(answers));
   const isTest = kind === 'test';
-  const canTest = level <= MAX_SCALE_DEGREE_LEVEL;
+  const canTest = maxLevel !== null && level <= maxLevel;
 
   return (
     <main id="main" className="flex flex-col gap-5 pt-2">
       <header>
-        <p className="text-muted font-mono text-xs tracking-wide uppercase">
-          {isTest ? `Level ${level} test` : `Level ${level} practice`}
-        </p>
+        <p className="text-muted font-mono text-xs tracking-wide uppercase">{heading}</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
           {isTest ? (passed ? 'Test passed' : 'Test not passed') : 'Session complete'}
         </h1>
@@ -114,7 +137,7 @@ export function SessionSummary({
 
         {weakest.length === 0 ? (
           <Card>
-            <p className="text-sm">Every degree correct. Try the level test, or move up a level.</p>
+            <p className="text-sm">Everything correct. Try the level test, or move up a level.</p>
           </Card>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -122,11 +145,15 @@ export function SessionSummary({
               <li key={item.itemKey}>
                 <Card className="flex items-baseline justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono text-sm font-medium">{label(item.id)}</p>
+                    <p className="font-mono text-sm font-medium">
+                      {label(item.itemKey, idOf(item.id))}
+                    </p>
                     {item.confusedWith.length > 0 ? (
                       <p className="text-muted mt-0.5 text-xs">
                         heard as{' '}
-                        {item.confusedWith.map((confusion) => label(confusion.id)).join(', ')}
+                        {item.confusedWith
+                          .map((confusion) => label(item.itemKey, confusion.id))
+                          .join(', ')}
                       </p>
                     ) : null}
                   </div>

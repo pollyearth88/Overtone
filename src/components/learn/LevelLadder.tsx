@@ -10,15 +10,10 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { CheckIcon, LockIcon, PlayIcon } from '@/components/ui/icons';
 import { getDataStore } from '@/lib/data/activeStore';
 import type { SkillProgress } from '@/lib/data/types';
-import { adaptiveReadiness, ADAPTIVE_WINDOW } from '@/lib/learning/adaptive';
-import { levelProgress } from '@/lib/learning/mastery';
-import { isLevelMastered, isLevelUnlocked, newSkillProgress } from '@/lib/learning/progress';
-import {
-  SCALE_DEGREE_LEVELS,
-  carriesForwardInto,
-  levelChoiceCount,
-  levelStarterCount,
-} from '@/lib/modes/scaleDegrees';
+import { isLevelMastered, isLevelUnlocked } from '@/lib/learning/progress';
+import { getMode } from '@/lib/modes/registry';
+import { loadSkillView, type SkillView } from '@/lib/modes/skillView';
+import type { ModeId } from '@/lib/modes/types';
 import { cn } from '@/lib/cn';
 
 type LevelState = 'mastered' | 'current' | 'unlocked' | 'locked';
@@ -29,88 +24,66 @@ function levelState(progress: SkillProgress, level: number): LevelState {
   return isLevelUnlocked(progress, level) ? 'unlocked' : 'locked';
 }
 
+export interface LevelLadderProps {
+  mode: ModeId;
+}
+
 /**
- * The scale-degree ladder.
+ * One mode's ladder.
  *
  * Every level is openable regardless of state — the spec is explicit that "any
  * level can be opened manually". The lock icon is information ("you have not
  * passed the test below this"), not a gate; the only thing a test actually
  * changes is which level the app *suggests*.
  */
-export function LevelLadder() {
-  const [progress, setProgress] = useState<SkillProgress | null>(null);
-  const [readiness, setReadiness] = useState(0);
-  const [loading, setLoading] = useState(true);
+export function LevelLadder({ mode }: LevelLadderProps) {
+  const definition = getMode(mode);
+  const [view, setView] = useState<{ mode: ModeId; skill: SkillView } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-
-    const load = async () => {
-      const store = getDataStore();
-      const stored =
-        (await store.getSkillProgress('scaleDegrees')) ?? newSkillProgress('scaleDegrees');
-
-      const recent = await store.getRecentAnswers({
-        mode: 'scaleDegrees',
-        level: stored.level,
-        since: stored.choicesUnlockedAt,
-        limit: ADAPTIVE_WINDOW,
-      });
-
-      if (cancelled) return;
-      setProgress(stored);
-      setReadiness(
-        adaptiveReadiness({
-          answers: [...recent].reverse(),
-          unlockedChoices: stored.unlockedChoices,
-          totalChoices: levelChoiceCount(stored.level),
-        }),
-      );
-      setLoading(false);
-    };
-
-    void load();
+    void loadSkillView(getDataStore(), getMode(mode)).then((skill) => {
+      if (!cancelled) setView({ mode, skill });
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [mode]);
 
-  if (loading || !progress) {
+  // Tagged with the mode, so switching tabs shows "loading" rather than the
+  // previous mode's numbers for a frame.
+  const skill = view?.mode === mode ? view.skill : null;
+  if (!skill) {
     return <p className="text-muted font-mono text-sm">Loading progress…</p>;
   }
 
-  const current = progress.level;
-  const totalChoices = levelChoiceCount(current);
-  const carriedForward = carriesForwardInto(current, progress.masteredLevels);
-  const starterChoices = levelStarterCount(current, carriedForward);
-  const carriedCount = current > 1 && carriedForward ? starterChoices - 1 : 0;
+  const { progress } = skill;
+  const current = skill.level;
+  const drill = `/drill/${definition.slug}`;
 
   return (
     <div className="flex flex-col gap-4">
       <Card tone="primary">
         <p className="text-primary-fg/80 font-mono text-xs tracking-wide uppercase">
-          Scale degrees
+          {definition.name}
         </p>
-        <p className="mt-1 text-lg font-semibold">Level {current}</p>
+        <p className="mt-1 text-lg font-semibold">
+          Level {current} · {skill.levelLabel}
+        </p>
         <p className="text-primary-fg/80 mt-0.5 text-sm">
-          {progress.unlockedChoices} of {totalChoices} answers unlocked
-          {carriedCount > 0 ? ` · ${carriedCount} carried forward` : ''}
+          {Math.min(progress.unlockedChoices, skill.totalChoices)} of {skill.totalChoices} answers
+          unlocked
+          {skill.carriedCount > 0 ? ` · ${skill.carriedCount} carried forward` : ''}
         </p>
         <ProgressBar
           className="mt-3"
           tone="onPrimary"
-          value={levelProgress({
-            unlockedChoices: progress.unlockedChoices,
-            totalChoices,
-            starterChoices,
-            readiness,
-            mastered: isLevelMastered(progress, current),
-          })}
+          value={skill.percent}
           label={`Level ${current} progress`}
         />
 
         <div className="mt-4 flex flex-col gap-2">
-          <Link href={`/drill/scale-degrees?level=${current}&kind=practice`}>
+          <Link href={`${drill}?level=${current}&kind=practice`}>
             <Button
               fullWidth
               size="lg"
@@ -121,16 +94,22 @@ export function LevelLadder() {
             </Button>
           </Link>
           <div className="flex gap-2">
-            <Link href={`/drill/scale-degrees?level=${current}&kind=test`} className="flex-1">
+            <Link href={`${drill}?level=${current}&kind=test`} className="flex-1">
               <Button fullWidth variant="ghost" className="text-primary-fg hover:bg-primary-fg/15">
                 Level test
               </Button>
             </Link>
-            <Link href={`/listen/scale-degrees?level=${current}`} className="flex-1">
-              <Button fullWidth variant="ghost" className="text-primary-fg hover:bg-primary-fg/15">
-                Listen
-              </Button>
-            </Link>
+            {definition.hasListen ? (
+              <Link href={`/listen/${definition.slug}?level=${current}`} className="flex-1">
+                <Button
+                  fullWidth
+                  variant="ghost"
+                  className="text-primary-fg hover:bg-primary-fg/15"
+                >
+                  Listen
+                </Button>
+              </Link>
+            ) : null}
           </div>
         </div>
       </Card>
@@ -140,12 +119,12 @@ export function LevelLadder() {
           All levels
         </h2>
         <ul className="flex flex-col gap-2">
-          {SCALE_DEGREE_LEVELS.map((spec) => {
+          {definition.levels.map((spec) => {
             const state = levelState(progress, spec.level);
             return (
               <li key={spec.level}>
                 <Link
-                  href={`/drill/scale-degrees?level=${spec.level}&kind=practice`}
+                  href={`${drill}?level=${spec.level}&kind=practice`}
                   className={cn(
                     'rounded-card flex min-h-11 items-center gap-3 border p-3.5 transition-colors duration-150',
                     state === 'current'
@@ -170,10 +149,7 @@ export function LevelLadder() {
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{spec.label}</span>
                     <span className="text-muted block text-xs">
-                      {levelChoiceCount(spec.level)} degrees ·{' '}
-                      {spec.keys[0]?.mode === 'minor' ? 'minor keys' : 'major keys'}
-                      {spec.octaveSpan === 2 ? ' · two octaves' : ''}
-                      {spec.replayCadence ? '' : ' · no cadence replay'}
+                      {spec.choiceCount} answers{spec.detail ? ` · ${spec.detail}` : ''}
                     </span>
                   </span>
 
@@ -197,8 +173,8 @@ export function LevelLadder() {
         <p className="text-muted mt-2.5 text-xs">
           Any level can be opened at any time. Passing a level test at 90% unlocks the next one,
           marks this one mastered, and carries its answers forward so the next level starts where
-          this one left off. Opening a level you have not earned starts you with 1, 5 and that
-          level&rsquo;s first new degree.
+          this one left off. Opening a level you have not earned starts you with a small, easy set
+          and that level&rsquo;s first new answer.
         </p>
       </section>
     </div>

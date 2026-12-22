@@ -1,16 +1,21 @@
-import { Card } from '@/components/ui/Card';
+import Link from 'next/link';
+
 import { LevelLadder } from '@/components/learn/LevelLadder';
-import { LockIcon } from '@/components/ui/icons';
+import { cn } from '@/lib/cn';
+import { availableModes, modeBySlug } from '@/lib/modes/registry';
 
-/** The other four modes arrive in Phase 5; naming them keeps the ladder honest. */
-const COMING_SOON = [
-  { name: 'Intervals', detail: 'P5 vs P8 → all within an octave → falling → harmonic' },
-  { name: 'Chords', detail: 'major vs minor → + dim, aug → 7ths → inversions' },
-  { name: 'Progressions', detail: 'I–IV–V → + vi → + ii → pop patterns' },
-  { name: 'Melodic dictation', detail: '3 notes by step → skips → two octaves → rhythm' },
-];
+interface PageProps {
+  searchParams: Promise<{ mode?: string }>;
+}
 
-export default function LearnPage() {
+/**
+ * Every skill and its ladder. One mode at a time, picked with `?mode=` so a
+ * drill's close button can return to the ladder it came from.
+ */
+export default async function LearnPage({ searchParams }: PageProps) {
+  const modes = availableModes();
+  const selected = modeBySlug((await searchParams).mode ?? '') ?? modes[0];
+
   return (
     <main id="main" className="pt-2">
       <h1 className="text-2xl font-semibold tracking-tight">Learn</h1>
@@ -18,28 +23,28 @@ export default function LearnPage() {
         Every skill and its level ladder — locked, unlocked and mastered.
       </p>
 
-      <div className="mt-5">
-        <LevelLadder />
-      </div>
+      <nav aria-label="Skills" className="-mx-1 mt-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {modes.map((mode) => {
+          const active = mode.id === selected?.id;
+          return (
+            <Link
+              key={mode.id}
+              href={`/learn?mode=${mode.slug}`}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-sm whitespace-nowrap transition-colors duration-150',
+                active
+                  ? 'bg-primary text-primary-fg border-primary'
+                  : 'bg-surface border-border hover:border-primary/40',
+              )}
+            >
+              {mode.name}
+            </Link>
+          );
+        })}
+      </nav>
 
-      <section aria-labelledby="later" className="mt-7">
-        <h2 id="later" className="mb-2.5 text-base font-semibold">
-          Coming in Phase 5
-        </h2>
-        <ul className="flex flex-col gap-2">
-          {COMING_SOON.map((mode) => (
-            <li key={mode.name}>
-              <Card className="flex items-center gap-3 opacity-60">
-                <LockIcon className="text-muted size-4 shrink-0" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="font-medium">{mode.name}</p>
-                  <p className="text-muted text-xs">{mode.detail}</p>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="mt-4">{selected ? <LevelLadder mode={selected.id} /> : null}</div>
     </main>
   );
 }
