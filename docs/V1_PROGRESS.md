@@ -40,4 +40,4 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 - [ ] 1. Three reviews, findings confirmed and fixed
 - [x] 2. Migrations on an empty database and on top of the live 12
 - [ ] 3. Final checks, CI green, worktrees removed
-- [ ] 4. Docs
+- [x] 4. Docs

@@ -18,7 +18,8 @@ the short version. `docs/DESIGN.md` is the design system.
 - **Backend:** Supabase (Auth + Postgres with RLS + Edge Functions). Project ref
   `qgvssjtqlgrkwzqtxxdi`; `supabase/README.md` has the dashboard settings that
   are not expressible as SQL.
-- **Testing:** Vitest (logic + components), Playwright (flows, Phase 8).
+- **Testing:** Vitest (logic + components + the real migrations in PGlite),
+  Playwright (flows, every screen at two sizes and both themes).
 - **Quality:** ESLint flat config + Prettier; GitHub Actions on every push.
 
 Three things sit behind interfaces so they can be swapped: the **audio engine**,
@@ -61,10 +62,11 @@ degrees, chords, noise bursts and a real generated question. It exists only unde
 
 ```
 src/
-  app/            routes: welcome, placement, daily, api/daily/submit,
-                  api/cron/reminders, learn (?mode=), practice, drill/[mode] (one route for
-                  every mode), drill/mixed, listen/scale-degrees, chord-flashcards,
-                  play, stats, settings, challenge/[id], auth
+  app/            routes: welcome, placement, daily, challenge/[id], challenge/new,
+                  leaderboard, about, privacy, terms, offline, api/daily/submit,
+                  api/challenges, api/cron/reminders, learn (?mode=), practice, drill/[mode] (one route for
+                  every mode), drill/mixed, drill/focus ("Practice these"),
+                  listen/scale-degrees, chord-flashcards, play, stats, settings, auth
   components/     ui/ (design-system pieces), drill/ (Drill + DrillBody for every
                   mode, ChoiceGrid, SlotRow, InstrumentInput, MixedReview),
                   instruments/ (Piano, Fretboard), flashcards/, home/, settings/
@@ -81,8 +83,7 @@ src/
   lib/rng.ts      seeded RNG (mulberry32) — generators never touch Math.random
   lib/learning/   adaptive.ts, leitner.ts, mastery.ts, progress.ts (composes them),
                   placement.ts
-  lib/daily/      challenge.ts (day → questions), score.ts + timing.ts (shared by the
-                  screen and the server), attempt.ts (resume), client.ts
+  lib/daily/      challenge.ts (which day asks what), submission.ts, attempt.ts, client.ts
   lib/streaks/    streak.ts — a pure function of the days practised
   lib/push/       reminders in the browser; endpoint.ts is the allowed push services
   lib/server/     server-only: admin.ts (service role), dailySubmit.ts, reminders.ts
@@ -97,8 +98,14 @@ src/
   lib/auth/       types.ts (Profile, username rules), redirects.ts (open-redirect guard)
   lib/settings/   types.ts + store.ts — the four drill preferences
   lib/entitlements.ts  can(user, feature)
-  lib/midi/       Web MIDI input
-  lib/mock/       only the friend challenge is left; Phase 7 deletes it
+  lib/midi/       Web MIDI: one controller, plus useMidi and useMidiNotes
+  lib/ranked/     fixed question sets: questions, scoring, timing and saved attempts,
+                  shared by the daily and friend challenges
+  lib/challenges/ friend challenges in the browser
+  lib/social/     friends, blocks, reports and leaderboards in the browser
+  lib/stats/      the Stats tab's numbers, all pure
+  lib/offline/    service worker registration, useOnline, which instruments are saved
+  lib/legal/      what the privacy policy and About page list, checked against the code
   proxy.ts        session refresh on every request (Next 16's middleware)
   components/auth/     AuthProvider, SignInForm, UsernamePicker, UsernameGate,
                        MergePrompt, FeatureGate
@@ -141,8 +148,8 @@ labels, levels, timers, scores, chips. Shape: `rounded-card` 20px,
 
 - **TypeScript strict; no `any`.** `noUncheckedIndexedAccess` is on — index
   access is `T | undefined`, handle it.
-- **Mobile first** at 390px; centre the app at `max-w-[480px]` on desktop.
-  Phase 8 adds a real two-column desktop layout.
+- **Mobile first** at 390px. From 1024px (`lg:`) there's side navigation, and a
+  `main` marked `data-wide` gets room for two columns.
 - **Accessible:** real `<button>`/`<a>`, `IconButton` requires a `label`, every
   touch target ≥44px (`min-h-11` / `size-11`), text contrast ≥4.5:1
   (`pnpm contrast`), `prefers-reduced-motion` respected globally.
@@ -208,9 +215,8 @@ labels, levels, timers, scores, chips. Shape: `rounded-card` 20px,
 - Level 8 ("no cadence replay") still populates `Question.reference` — it
   withholds the cadence from _automatic_ playback, not from the Replay button.
   `autoPlayReference` is the flag to read.
-- `FocusLayer` paints a fixed overlay over the app shell for the drill, so the
-  tab bar can't be tapped mid-session. Phase 8's desktop layout should replace
-  it with proper route groups.
+- `FocusLayer` covers the tab bar on a phone, so it can't be brushed mid-session. On
+  a desktop the side navigation stays.
 - `LocalStore` is key/value, so every write is read-modify-write serialised
   through `mutate()`. Answers are capped at 5000, oldest dropped.
 
@@ -361,6 +367,38 @@ authenticated, service_role`, so a new function arrives with four grants.
 - `public/sw.js` has no `fetch` handler on purpose. Phase 8 replaces it.
 - Session length is per mode: `sessionLength` in the registry.
 
+### v1 gotchas (Phases 7 and 8)
+
+- **`lib/ranked` decides every daily and open friend challenge.** Changing it, a
+  generator or `FIXED_SET_INSTRUMENTS` changes questions people are halfway
+  through. `lib/daily/fingerprint.test.ts` fails when that happens.
+- **Wait for `storeReady` before starting anything that saves.** `FeatureGate`
+  does. A drill that began a moment early opened its session on this device only,
+  and the server refused every answer in it.
+- **supabase-js returns network failures, it doesn't throw them.** An error with no
+  database code is a dead network. `SupabaseStore.fail()` turns it into a
+  `TypeError`, which is what makes `SyncedStore` queue it.
+- **Offline with an expired session, Supabase says nobody is signed in.**
+  `lib/auth/lastUser.ts` remembers who it was, and `SyncedStore` holds its queue
+  until the session renews. That can take a minute after reconnecting.
+- **Anything in `?query` is read in the browser** (`useSearchParams`), not by the
+  page. The service worker keeps one copy of each page, whatever the query.
+- **The service worker is plain JavaScript in `public/sw.js`.** `@serwist/next` says
+  itself that it doesn't support Turbopack. A new screen that should open offline
+  goes in its `APP_SHELL`. It isn't registered by `next dev`.
+- **The browser may refuse sound until a tap** (`sound: 'blocked'` in `drillStore`).
+  Playwright's scripts count as a tap, so tests have to fake
+  `navigator.userActivation`.
+- **A function is open to everyone until revoked**, `private` ones too. A test in
+  `social.test.ts` lists the only three a signed-out caller may run.
+- **Playwright never reaches the hosted project.** It runs against
+  `e2e/support/stand-in.ts`: the real migrations behind just enough of the Supabase
+  API. `createAccount` and `signInAs` make signed-in people. Real emails, Google and
+  token signatures are not covered. Use `CI=1 pnpm test:e2e` for the production build.
+- Don't run `pnpm typecheck` while a build is running: both use `.next/types`.
+- A new table or a new `overtone` storage key fails `lib/legal/data.test.ts` until
+  the privacy policy covers it.
+
 ## Phase status
 
 - [x] **Phase 1 — Foundation.** Scaffold, design tokens, base UI, app shell, Home
@@ -392,9 +430,10 @@ authenticated, service_role`, so a new function arrives with four grants.
 - [x] **Phase 6 — Placement test, daily challenge, streaks.** Onboarding, adaptive
       placement, server-scored daily challenge, streaks with freezes, push
       reminders. Code complete; see `TODO.md` for the hosted setup it needs.
-- [ ] **Phase 7 — Async challenges, friends, leaderboards.** Share links, friends,
-      leaderboard views, privacy controls.
-- [ ] **Phase 8 — Stats, MIDI, PWA polish, launch.** Charts, Web MIDI, service
-      worker, polish + Lighthouse 90+, desktop layout, legal, Playwright, deploy.
+- [x] **Phase 7 — Friend challenges, friends, leaderboards.** Fixed sets shared with
+      the daily, played by the creator first and graded on the server; friends,
+      blocks and reports through database functions; three leaderboards; privacy.
+- [x] **Phase 8 — Stats, MIDI, offline, desktop, launch prep.** Code complete on the
+      `v1` branch. What's left is the owner's: `docs/DEPLOY.md`.
 
-Mic singing, more instruments and the Capacitor wrap come after Phase 8.
+Later ideas: `docs/NEXT.md`.

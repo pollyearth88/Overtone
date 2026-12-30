@@ -315,7 +315,7 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
       tokens, contrast-checked; an e2e test asserts dark-mode black keys.
 - [ ] Listen to "Hear it" on a phone: arpeggio spacing (0.45 s) and chord length
       (1.6 s) were set by reasoning, not by ear.
-- [ ] Phase 7 leaderboard views over `sessions` must exclude
+- [x] Phase 7 leaderboard views over `sessions` must exclude
       `chord-flashcards` (`isRankedMode`).
 
 ## Phase 5 — Other modes + instruments (done)
@@ -409,10 +409,30 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 
 - [ ] Not tested end to end: posting a score from a signed-in account, and a real
       push arriving on a phone. Both need the setup above.
-- [ ] Leaderboards read `daily_results`; expose username, score and rank only.
+- [x] Leaderboards read `daily_results`; expose username, score and rank only.
 - [ ] The scoring curve (full speed bonus to 1 s, none after 8 s) and the placement
       staircase are reasoned, not tuned on real players.
 - [ ] `streaks` is unused and could be dropped.
+
+## Phases 7 and 8 — v1 (code done)
+
+Item by item in `docs/V1_PROGRESS.md`.
+
+### For the owner, in order
+
+- [ ] Fill in the four placeholders in `src/lib/legal/placeholders.ts` and review the
+      privacy policy and terms
+- [ ] Check the "Confirm sign up" email template (`supabase/README.md`)
+- [ ] `pnpm db:push`, then `pnpm rls:check`
+- [ ] Merge `v1` into `main`
+- [ ] `pnpm db:types` afterwards; the types were edited by hand to match
+
+### Not verified by anything automated
+
+- [ ] A real sign-in email and Google, a push reminder arriving, the phone's share sheet
+- [ ] A real MIDI keyboard
+- [ ] How anything sounds
+- [ ] Installed to a home screen on an iPhone
 
 ## Carried over / nice to have
 

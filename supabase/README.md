@@ -37,6 +37,14 @@ nothing to install globally.
 | `20261230210548_active_days.sql`                      | The days a user practised, which streaks are computed from                                          |
 | `20261230210601_push_reminders.sql`                   | Push subscriptions, `save_push_subscription`, `claim_due_reminders`                                 |
 | `20261230210608_schedules.sql`                        | `pg_cron` jobs: daily challenge at 00:00 UTC, reminders hourly                                      |
+| `20261230220000_social_server_writes.sql`             | Closes client writes to challenges, results, friendships and most of `profiles`; friends and blocks |
+| `20261230220100_challenges.sql`                       | `create_challenge`, `record_challenge_result` (server only), invites, the link and list reads       |
+| `20261230220200_leaderboards.sql`                     | `leaderboard`, `leaderboard_me`; `daily_standing` leaves hidden people out                          |
+| `20261230220300_reports_and_usernames.sql`            | `reports`, and the word check inside `claim_username`                                               |
+
+The last four are v1's and are **not on the hosted project yet**. `docs/DEPLOY.md`
+has the order. `src/lib/server/migrations.test.ts` applies them on top of the
+other twelve with data already in place.
 
 Filenames carry the version the hosted project recorded when each was applied
 (they were applied through the Supabase connector, which stamps the apply time),
@@ -63,7 +71,7 @@ authenticated`, then grant back only what is needed.**
 
 ## Row-level security
 
-Enabled on all thirteen tables. The rule is _own rows only_, with two deliberate
+Enabled on every table. The rule is _own rows only_, with two deliberate
 exceptions:
 
 - **`daily_challenges`** is world-readable — the same shared question set for
@@ -80,6 +88,19 @@ exceptions:
 way to be rewritten even by its owner. An answer is a record of something that
 happened; the weakest-items analysis and any future server-side scoring would be
 worthless if it could be edited.
+
+**Tables no client can touch at all:** `blocks`, `challenge_invites`,
+`friend_request_counts` and `reports`. Only functions read or write them. A direct
+read of `blocks` would tell someone who had blocked them.
+
+**Friendships change only through functions**, which know who is asking: only the
+person who was asked can accept. **`challenges` and `challenge_results` are written
+only by the server**, and `challenge_results.answers` isn't readable by anyone else.
+On `profiles` a user may update `settings`, `display_name` and
+`hide_from_leaderboards`, and not `plan` or `username`.
+
+People are usernames in every function that shows somebody to somebody else. None
+returns a user id, an email or a display name.
 
 `daily_results` has no client write policy or grant at all. `/api/daily/submit`
 grades an attempt and inserts it with the service-role key.
@@ -127,7 +148,7 @@ Function". All are intentional:
   only just been created, and by Phase 7's friend lookup. It returns one boolean
   about a string the caller already typed.
 - `challenge_by_id` is the share-link read. A signed-out visitor opening a
-  challenge URL is the entire feature.
+  challenge URL is the entire feature. They get everything but the seed.
 - `ensure_daily_challenge` lets the first visitor of a day, signed in or not,
   create that day's row if the scheduled job didn't. It takes no arguments and
   changes nothing after the first call.

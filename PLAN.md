@@ -18,9 +18,10 @@ music logic and persistence can each change without a rewrite.
 
 ## Current phase
 
-**Phase 6 — Placement test, daily challenge and streaks: code complete.** What is
-left is setup on the hosted project and Vercel (`TODO.md` → "Phase 6"). Next is
-**Phase 7 — async challenges, friends, leaderboards** (`docs/SPEC.md` → "Prompt 7").
+**v1 is code complete on the `v1` branch.** What's left is the owner's: apply four
+migrations, fill in the legal placeholders, merge. The order is in
+`docs/DEPLOY.md`, the work is logged in `docs/V1_PROGRESS.md`, and later ideas are
+in `docs/NEXT.md`.
 
 ### Before that
 
@@ -231,6 +232,50 @@ Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
   minutes, and has a "Not sure" button so guesses don't inflate the result.
 - **Reminders need an account**, because the server has to know where to send them.
 
+## Decisions made in Phases 7 and 8
+
+Social:
+
+- **The creator's attempt is a `challenge_results` row like everyone else's**, so one
+  primary key enforces one attempt for all of them.
+- **Challenge scores don't reach leaderboards.** People choose what to challenge each
+  other with, so the scores aren't comparable.
+- **A challenge can be sent straight to a friend or a past opponent**, not a stranger.
+  Opening a link while signed in also puts it under "Your turn".
+- **The seven days start when the creator's score is saved**, with an hour's grace for
+  an attempt under way, like the daily.
+- **Friend challenges don't count toward a streak**, or anyone could make one any time.
+- **At most 50 new challenges and 20 reports a day**, beside the 20 friend requests
+  asked for. Requests are counted apart from friendships, so cancelling one doesn't
+  give it back.
+- **Blocking hides unfinished and finished challenges between the two people.** A
+  blocked person is told only that something "isn't available".
+- **Hidden people still see their own rank**, and friends still see them.
+  `daily_standing` skips them too, so the two screens agree.
+- **The username check is two short word lists**, one matched anywhere and one only as
+  a whole word, so that Akshita, Dickson and "sextet" get through.
+- **Users can no longer change their own `plan` or `username` directly.** They could
+  before; nobody had asked for that to be closed, but the username check depended on it.
+- **Signing in by email returns to where you were** through a cookie. In a different
+  browser it lands on Home.
+
+Everything else:
+
+- **A hand-written service worker.** `@serwist/next` doesn't support Turbopack, and the
+  package that does is experimental and brings a compiler.
+- **Offline drills use only instruments already saved on the device.**
+- **Sounds load in the order questions need them**, not all five instruments at once.
+- **"Practice these" filters a generator's output** rather than teaching generators a
+  new trick, because changing them changes the daily. In progressions and dictation
+  every question contains a chosen item, since none could be made only of them.
+- **A level that opens with every answer starts its bar at zero** and fills with
+  practice to 70%, then asks for the test.
+- **MIDI settings stay on the device**, and notes under 80 ms apart count as one.
+- **`/dev/sound` exists only in `pnpm dev`** now. Listen on a phone over the wifi.
+- **Inline scripts are allowed by the security policy**, because Next needs them on
+  prerendered pages. Scripts from other sites are not.
+- **Lighthouse's LCP** is why a drill shows its question before it can be answered.
+
 ## Open questions
 
 - The dark palette is the spec's untested proposal. Now that it runs, does it
@@ -238,13 +283,9 @@ Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
 - The A3 mockup was described in prose, not supplied as an image — the Home
   screen is built from that description. Worth a visual diff against the real
   mockup before Phase 3 locks the drill layout.
-- Zustand and TanStack Query are named in the spec but not yet installed — they
-  arrive with Phase 3 (session state) and Phase 4 (server data).
 - The audio engine has been verified by test and by eye, **but not yet by ear**.
   The per-instrument `gainDb` trims and the cadence tempo are first guesses;
   `/dev/sound` is there to correct them.
-- 6.6 MB of samples sit in the repo, lazy-loaded 1–2 MB per instrument. Fine on
-  wifi; Phase 8's service worker decides whether it is fine on mobile data.
 - The merge's progress rule picks the record that is "further along" as a set.
   For two devices used in parallel at different levels that is defensible but
   arbitrary; nobody has had two devices yet to say whether it feels right.
@@ -261,8 +302,6 @@ Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
   and dictation need a labelled-in-time display. Not asked for by Prompt 5.
 - Rhythm in dictation is heard, not graded. If rhythm dictation matters, it
   needs its own input (tap the rhythm) — probably a v2 idea.
-- Black piano keys are ~32px wide on a phone (they are >100px tall). Every
-  other target is ≥44px; worth checking on a real phone whether they feel small.
 
 Resolved in Phase 2: the sample-set licence review (all CC BY 3.0 via
 tonejs-instruments — see `docs/CREDITS.md`, which also records why Salamander
