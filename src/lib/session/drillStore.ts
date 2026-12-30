@@ -36,6 +36,7 @@ import type { InstrumentId } from '../audio/instruments';
 import { MAX_RESPONSE_MS, minimumResponseMs } from '../daily/timing';
 import { getDataStore } from '../data/activeStore';
 import type { DataStore, SkillProgress } from '../data/types';
+import { localDay } from '../streaks/streak';
 import { applyAnswer, applyLevelTest, newSkillProgress, setLevel } from '../learning/progress';
 import { ADAPTIVE_WINDOW } from '../learning/adaptive';
 import { summariseAnswers } from '../learning/mastery';
@@ -868,6 +869,15 @@ export const useDrillStore = create<DrillState>((set, getState) => {
         }
       } catch {
         // Same reasoning as in `grade`: never lose the summary to storage.
+      }
+
+      // Ending early doesn't count, or one question a day would keep a streak.
+      const complete = state.total > 0 && state.results.length >= state.total;
+      if (complete && (state.kind === 'practice' || state.kind === 'daily')) {
+        // On its own, so a session that failed to save can't cost the day too.
+        await getDataStore()
+          .recordActiveDay(localDay())
+          .catch(() => undefined);
       }
 
       set({ phase: 'summary', testPassed, unlockedLevel });

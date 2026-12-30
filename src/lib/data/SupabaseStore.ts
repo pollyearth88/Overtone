@@ -503,6 +503,34 @@ export class SupabaseStore implements DataStore {
     return dueItemKeys((data ?? []).map(toItemStat), now);
   }
 
+  // --- streak days ---
+
+  recordActiveDay(day: string): Promise<void> {
+    return this.putActiveDays([day]);
+  }
+
+  /** Bulk insert, for the merge. A day that is already there is left alone. */
+  async putActiveDays(days: readonly string[]): Promise<void> {
+    if (days.length === 0) return;
+    const { error } = await this.client.from('active_days').upsert(
+      days.map((day) => ({ user_id: this.userId, day })),
+      { onConflict: 'user_id,day', ignoreDuplicates: true },
+    );
+    if (error) fail('putActiveDays', error);
+  }
+
+  async listActiveDays(): Promise<string[]> {
+    // PostgREST returns at most 1000 rows. Newest first, so what a very long
+    // history loses is its start.
+    const { data, error } = await this.client
+      .from('active_days')
+      .select('day')
+      .eq('user_id', this.userId)
+      .order('day', { ascending: false });
+    if (error) fail('listActiveDays', error);
+    return (data ?? []).map((row) => row.day);
+  }
+
   // --- teardown ---
 
   /**
@@ -516,7 +544,7 @@ export class SupabaseStore implements DataStore {
    * answers behind a session that is already gone.
    */
   async clear(): Promise<void> {
-    const tables = ['answers', 'sessions', 'item_stats', 'skill_progress'] as const;
+    const tables = ['answers', 'sessions', 'item_stats', 'skill_progress', 'active_days'] as const;
 
     for (const table of tables) {
       const { error } = await this.client.from(table).delete().eq('user_id', this.userId);

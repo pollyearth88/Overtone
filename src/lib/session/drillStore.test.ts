@@ -624,6 +624,24 @@ describe('the drill session', () => {
       expect(await store.getSkillProgress('scaleDegrees')).toEqual(before);
       expect(await store.getItemStats('scaleDegrees')).toEqual([]);
       expect(await store.getRecentAnswers({ mode: 'scaleDegrees' })).toEqual([]);
+      expect(await store.listActiveDays()).toEqual([]);
+    });
+  });
+
+  describe('streak days', () => {
+    it('counts a full practice session once, and not one ended early', async () => {
+      const { localDay } = await import('../streaks/streak');
+      const store = getDataStore();
+      await useDrillStore.getState().start({ level: 1, kind: 'practice', seed: 'a' });
+      await useDrillStore.getState().answer('1');
+      await useDrillStore.getState().finish();
+      expect(await store.listActiveDays()).toEqual([]);
+
+      for (const seed of ['b', 'c']) {
+        await useDrillStore.getState().start({ level: 1, kind: 'practice', seed });
+        await answerAll(() => false);
+      }
+      expect(await store.listActiveDays()).toEqual([localDay()]);
     });
   });
 
@@ -688,6 +706,7 @@ describe('the drill session', () => {
       expect(await store.getSkillProgress('intervals')).toBeNull();
       expect(await store.getItemStats('intervals')).toEqual([]);
       expect(await store.getSession(sessionId)).toMatchObject({ kind: 'daily', accuracy: 1 });
+      expect(await store.listActiveDays()).toHaveLength(1);
     });
 
     it('picks up where an interrupted attempt stopped', async () => {

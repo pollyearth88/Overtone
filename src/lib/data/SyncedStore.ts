@@ -317,6 +317,8 @@ export class SyncedStore implements DataStore {
         return this.remote.putSkillProgress([operation.progress]);
       case 'saveItemStat':
         return this.remote.putItemStats([operation.stat]);
+      case 'recordActiveDay':
+        return this.remote.recordActiveDay(operation.day);
     }
   }
 
@@ -459,6 +461,31 @@ export class SyncedStore implements DataStore {
     return this.read(
       () => this.remote.getDueItemKeys(mode, now),
       () => this.local.getDueItemKeys(mode, now),
+    );
+  }
+
+  async recordActiveDay(day: string): Promise<void> {
+    await this.local.recordActiveDay(day);
+    await this.push({ kind: 'recordActiveDay', day }, () => this.remote.recordActiveDay(day));
+  }
+
+  /**
+   * The server's days plus any still in the queue. Not the mirror, which may
+   * hold days practised signed out that this account never agreed to merge.
+   */
+  listActiveDays(): Promise<string[]> {
+    return this.read(
+      async () => {
+        const [days, queued] = await Promise.all([
+          this.remote.listActiveDays(),
+          readQueue(this.userId),
+        ]);
+        const waiting = queued.flatMap(({ operation }) =>
+          operation.kind === 'recordActiveDay' ? [operation.day] : [],
+        );
+        return [...new Set([...days, ...waiting])];
+      },
+      () => this.local.listActiveDays(),
     );
   }
 

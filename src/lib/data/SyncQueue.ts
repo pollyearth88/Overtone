@@ -46,7 +46,8 @@ export type QueuedOperation =
     }
   | { kind: 'putAnswer'; record: AnswerRecord }
   | { kind: 'saveSkillProgress'; progress: SkillProgress }
-  | { kind: 'saveItemStat'; stat: ItemStat };
+  | { kind: 'saveItemStat'; stat: ItemStat }
+  | { kind: 'recordActiveDay'; day: string };
 
 export interface QueueEntry {
   /** Monotonic within a queue, so FIFO order survives a reload. */

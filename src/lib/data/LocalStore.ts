@@ -38,6 +38,7 @@ const KEYS = {
   sessions: 'overtone:sessions',
   answers: 'overtone:answers',
   itemStats: 'overtone:itemStats',
+  activeDays: 'overtone:activeDays',
 } as const;
 
 /** Plenty for the adaptive window and a stats screen; see the note above. */
@@ -217,10 +218,23 @@ export class LocalStore implements DataStore {
     return dueItemKeys(await this.getItemStats(mode), now);
   }
 
+  // --- streak days ---
+
+  recordActiveDay(day: string): Promise<void> {
+    return this.mutate<string[], void>(KEYS.activeDays, [], (current) => [
+      current.includes(day) ? current : [...current, day],
+      undefined,
+    ]);
+  }
+
+  listActiveDays(): Promise<string[]> {
+    return this.read<string[]>(KEYS.activeDays, []);
+  }
+
   // --- teardown ---
 
   /**
-   * Wipes the whole IndexedDB database, not just this store's four keys.
+   * Wipes the whole IndexedDB database, not just this store's own keys.
    *
    * That is deliberate and it is why `SyncQueue` keeps its own database: a
    * "clear my local data" that silently dropped unsynced answers on the floor

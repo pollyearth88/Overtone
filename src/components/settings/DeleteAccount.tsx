@@ -162,7 +162,8 @@ export function DeleteAccount() {
       <div className="mt-3">
         <p className="text-sm font-medium">Reset my progress</p>
         <p className="text-muted mt-0.5 text-xs">
-          Clears every level, session, answer and review item{signedIn ? ' on your account' : ''}.
+          Clears every level, session, answer and review item, and your streak
+          {signedIn ? ' on your account' : ''}.
           {signedIn ? ' Your account stays.' : ' Nothing leaves this device either way.'}
         </p>
 

@@ -287,10 +287,15 @@ function fakeRemote() {
     sessions: [] as SessionRecord[],
     itemStats: [] as ItemStat[],
     progress: [] as SkillProgress[],
+    activeDays: [] as string[],
   };
 
   const remote = {
     userId: 'user-1',
+
+    async putActiveDays(days: readonly string[]) {
+      state.activeDays = [...new Set([...state.activeDays, ...days])];
+    },
 
     async putSessions(records: readonly SessionRecord[]) {
       for (const record of records) {
@@ -566,5 +571,20 @@ describe('mergeLocalIntoAccount', () => {
 
     expect(await local.listSessions()).toHaveLength(1);
     expect(await local.getRecentAnswers({ mode: 'scaleDegrees' })).toHaveLength(3);
+  });
+});
+
+describe('streak days', () => {
+  it('are combined with the account’s own, once each', async () => {
+    const { remote, state } = fakeRemote();
+    state.activeDays = ['2026-12-27', '2026-12-28'];
+    const local = new LocalStore();
+    await local.recordActiveDay('2026-12-28');
+    await local.recordActiveDay('2026-12-29');
+    expect(isSnapshotEmpty(await collectLocal(local))).toBe(false);
+
+    await mergeLocalIntoAccount({ local, remote });
+    await mergeLocalIntoAccount({ local, remote });
+    expect(state.activeDays).toEqual(['2026-12-27', '2026-12-28', '2026-12-29']);
   });
 });

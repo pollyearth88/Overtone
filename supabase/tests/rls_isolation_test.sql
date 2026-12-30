@@ -94,6 +94,11 @@ values
   (:'alice', 3, 7, (now() at time zone 'utc')::date),
   (:'bob', 11, 11, (now() at time zone 'utc')::date);
 
+insert into public.active_days (user_id, day)
+values
+  (:'alice', (now() at time zone 'utc')::date),
+  (:'bob', (now() at time zone 'utc')::date - 1);
+
 insert into public.daily_challenges (date, mode, level, seed)
 values ((now() at time zone 'utc')::date, 'scaleDegrees', 3, 'daily-seed');
 
@@ -141,12 +146,12 @@ select is(
       and c.relname in (
         'profiles', 'skill_progress', 'sessions', 'answers', 'item_stats',
         'streaks', 'daily_challenges', 'daily_results', 'challenges',
-        'challenge_results', 'friendships'
+        'challenge_results', 'friendships', 'active_days'
       )
       and c.relrowsecurity
   ),
-  11,
-  'row-level security is enabled on all eleven tables'
+  12,
+  'row-level security is enabled on every table'
 );
 
 select is(
@@ -192,6 +197,8 @@ insert into _probe (label, n) values
   ('progress_of_bob',     (select count(*) from public.skill_progress where user_id = '22222222-2222-2222-2222-222222222222')),
   ('item_stats_of_bob',   (select count(*) from public.item_stats where user_id = '22222222-2222-2222-2222-222222222222')),
   ('streaks_of_bob',      (select count(*) from public.streaks where user_id = '22222222-2222-2222-2222-222222222222')),
+  ('active_days_visible', (select count(*) from public.active_days)),
+  ('active_days_of_bob',  (select count(*) from public.active_days where user_id = '22222222-2222-2222-2222-222222222222')),
   ('daily_res_of_bob',    (select count(*) from public.daily_results where user_id = '22222222-2222-2222-2222-222222222222')),
   ('own_profile',         (select count(*) from public.profiles)),
   ('daily_challenges',    (select count(*) from public.daily_challenges)),
@@ -327,6 +334,40 @@ with touched as (
 )
 insert into _probe (label, n) select 'finish_own_session', count(*) from touched;
 
+do $$
+begin
+  insert into public.active_days (user_id, day)
+  values ('22222222-2222-2222-2222-222222222222', (now() at time zone 'utc')::date);
+  insert into _probe (label, err) values ('active_day_as_bob', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('active_day_as_bob', sqlstate);
+end $$;
+
+do $$
+begin
+  insert into public.active_days (user_id, day)
+  values ('11111111-1111-1111-1111-111111111111', (now() at time zone 'utc')::date + 3);
+  insert into _probe (label, err) values ('active_day_in_advance', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('active_day_in_advance', sqlstate);
+end $$;
+
+do $$
+begin
+  insert into public.active_days (user_id, day)
+  values ('11111111-1111-1111-1111-111111111111', (now() at time zone 'utc')::date - 2);
+  insert into _probe (label, err) values ('active_day_own', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('active_day_own', sqlstate);
+end $$;
+
+with removed as (
+  delete from public.active_days
+  where user_id = '22222222-2222-2222-2222-222222222222'
+  returning 1
+)
+insert into _probe (label, n) select 'delete_bobs_active_days', count(*) from removed;
+
 -- Alice scored 820 to Bob's 910, so she is second of two, and learns nothing else.
 insert into _probe (label, n)
   select 'standing_rank', rank from public.daily_standing((now() at time zone 'utc')::date)
@@ -458,6 +499,12 @@ select is(_n('progress_of_bob'), 0::bigint, 'Alice cannot read Bob''s skill prog
 select is(_n('item_stats_of_bob'), 0::bigint, 'Alice cannot read Bob''s review state');
 select is(_n('streaks_of_bob'), 0::bigint, 'Alice cannot read Bob''s streak');
 select is(_n('daily_res_of_bob'), 0::bigint, 'Alice cannot read Bob''s daily result');
+select is(_n('active_days_visible'), 1::bigint, 'Alice sees only her own active day');
+select is(_n('active_days_of_bob'), 0::bigint, 'Alice cannot read Bob''s active days');
+select is(_e('active_day_as_bob'), '42501', 'Alice cannot add a day to Bob''s streak');
+select is(_e('active_day_in_advance'), '42501', 'Alice cannot bank days in advance');
+select is(_e('active_day_own'), 'ALLOWED', 'Alice can sync a day from earlier this week');
+select is(_n('delete_bobs_active_days'), 0::bigint, 'Alice cannot delete Bob''s active days');
 select is(_n('own_profile'), 1::bigint, 'Alice sees exactly one profile: her own');
 
 select is(_n('daily_challenges'), 1::bigint,
@@ -558,6 +605,8 @@ select is((select count(*)::int from public.sessions where user_id = :'alice'), 
   'and the sessions cascade');
 select is((select count(*)::int from public.item_stats where user_id = :'alice'), 0,
   'and the review state cascades');
+select is((select count(*)::int from public.active_days where user_id = :'alice'), 0,
+  'and the active days cascade');
 select is((select count(*)::int from public.daily_results where user_id = :'alice'), 0,
   'and the daily results cascade');
 select is((select count(*)::int from public.challenge_results where user_id = :'alice'), 0,

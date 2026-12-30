@@ -146,6 +146,14 @@ export interface DataStore {
   saveItemStat(stat: ItemStat): Promise<void>;
   getDueItemKeys(mode: RecordedModeId, now?: Date): Promise<string[]>;
 
+  /**
+   * Notes that `day` (a local `YYYY-MM-DD`) counts toward the streak.
+   * Recording the same day again changes nothing.
+   */
+  recordActiveDay(day: string): Promise<void>;
+  /** Every counted day, in no particular order. `lib/streaks` makes sense of them. */
+  listActiveDays(): Promise<string[]>;
+
   /** Wipes everything. Settings → delete my data, and test teardown. */
   clear(): Promise<void>;
 }

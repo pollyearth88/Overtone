@@ -21,6 +21,24 @@ export type Database = {
   };
   public: {
     Tables: {
+      active_days: {
+        Row: {
+          created_at: string;
+          day: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          day: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          day?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       answers: {
         Row: {
           answered_at: string;

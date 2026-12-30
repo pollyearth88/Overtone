@@ -72,6 +72,7 @@ function fakeRemote() {
     sessions: [] as SessionRecord[],
     itemStats: [] as ItemStat[],
     progress: [] as SkillProgress[],
+    activeDays: [] as string[],
     calls: [] as string[],
   };
 
@@ -162,6 +163,14 @@ function fakeRemote() {
     async getSessionAnswers(sessionId: string) {
       guard('getSessionAnswers');
       return state.answers.filter((answerRecord) => answerRecord.sessionId === sessionId);
+    },
+    async recordActiveDay(day: string) {
+      guard('recordActiveDay');
+      if (!state.activeDays.includes(day)) state.activeDays.push(day);
+    },
+    async listActiveDays() {
+      guard('listActiveDays');
+      return [...state.activeDays];
     },
     async clear() {
       guard('clear');
@@ -545,5 +554,30 @@ describe('clear', () => {
     expect(state.answers).toHaveLength(0);
     expect(await local.listSessions()).toHaveLength(0);
     expect(store.status().pending).toBe(0);
+  });
+});
+
+describe('streak days', () => {
+  it('keeps a day practised offline and adds it to the days from other devices', async () => {
+    const { store, state } = build();
+    state.activeDays = ['2026-12-28'];
+
+    state.mode = 'offline';
+    await store.recordActiveDay('2026-12-29');
+    expect(await store.listActiveDays()).toEqual(['2026-12-29']);
+
+    // Back online but not flushed yet: both show.
+    state.mode = 'online';
+    expect((await store.listActiveDays()).sort()).toEqual(['2026-12-28', '2026-12-29']);
+
+    await store.flush();
+    expect(state.activeDays.sort()).toEqual(['2026-12-28', '2026-12-29']);
+    expect(await queueLength(USER)).toBe(0);
+  });
+
+  it('does not claim signed-out days the account never merged', async () => {
+    const { store, local } = build();
+    await local.recordActiveDay('2026-12-01');
+    expect(await store.listActiveDays()).toEqual([]);
   });
 });

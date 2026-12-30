@@ -167,6 +167,8 @@ export interface LocalSnapshot {
   answers: AnswerRecord[];
   itemStats: ItemStat[];
   progress: SkillProgress[];
+  /** Days that count toward the streak. */
+  activeDays: string[];
 }
 
 export function isSnapshotEmpty(snapshot: LocalSnapshot): boolean {
@@ -174,7 +176,8 @@ export function isSnapshotEmpty(snapshot: LocalSnapshot): boolean {
     snapshot.sessions.length === 0 &&
     snapshot.answers.length === 0 &&
     snapshot.itemStats.length === 0 &&
-    snapshot.progress.length === 0
+    snapshot.progress.length === 0 &&
+    snapshot.activeDays.length === 0
   );
 }
 
@@ -206,6 +209,7 @@ export async function collectLocal(local: LocalStore): Promise<LocalSnapshot> {
     answers: answers.sort((a, b) => a.answeredAt.localeCompare(b.answeredAt)),
     itemStats,
     progress,
+    activeDays: await local.listActiveDays(),
   };
 }
 
@@ -308,6 +312,9 @@ export async function mergeLocalIntoAccount({
   });
 
   await remote.putSkillProgress(mergedProgress);
+
+  // A set of dates merges by union, so there is nothing to reconcile.
+  await remote.putActiveDays(snapshot.activeDays);
 
   return {
     sessionsConsidered: snapshot.sessions.length,
