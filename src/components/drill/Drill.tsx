@@ -270,7 +270,15 @@ export function DrillBody({
   const questionId = question?.id;
   useEffect(() => {
     if (phase !== 'asking' || questionId === undefined) return;
-    void useDrillStore.getState().playQuestion();
+    // After the question is on screen, so fetching its sounds can't hold it up.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => void useDrillStore.getState().playQuestion(), 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [phase, questionId]);
 
   if (phase === 'error') {

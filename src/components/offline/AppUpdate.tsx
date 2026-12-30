@@ -18,10 +18,18 @@ export function AppUpdate() {
   useEffect(() => {
     // `next dev` rebuilds files under the same names, which a cache would hide.
     if (process.env.NODE_ENV !== 'production') return;
-    return watchServiceWorker((worker) => {
-      setWaiting(worker);
-      setLater(false);
-    });
+    // Installing it fetches every screen, which can wait until this one is done.
+    let stop: (() => void) | undefined;
+    const timer = setTimeout(() => {
+      stop = watchServiceWorker((worker) => {
+        setWaiting(worker);
+        setLater(false);
+      });
+    }, 3000);
+    return () => {
+      clearTimeout(timer);
+      stop?.();
+    };
   }, []);
 
   if (!waiting || later || BUSY.test(pathname)) return null;

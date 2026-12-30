@@ -83,6 +83,9 @@ export const DEFAULT_DRILL_SETTINGS: DrillSettings = DEFAULT_USER_SETTINGS;
  */
 export type SoundState = 'ready' | 'loading' | 'blocked' | 'failed';
 
+/** A head start for the first question's own sounds. */
+const WARM_AFTER_MS = 2500;
+
 /** Longest wait for an instrument, on a connection that has gone quiet. */
 const LOAD_TIMEOUT_MS = 20_000;
 
@@ -322,6 +325,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
   let answerableTimer: ReturnType<typeof setTimeout> | null = null;
   let chooseNext: PreparedSession['nextQuestion'] = undefined;
   let autoAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
+  let warmTimer: ReturnType<typeof setTimeout> | null = null;
   let partTimers: ReturnType<typeof setTimeout>[] = [];
 
   const clearAutoAdvance = () => {
@@ -346,21 +350,14 @@ export const useDrillStore = create<DrillState>((set, getState) => {
   const prepareSound = async (events: readonly AudioEvent[]): Promise<boolean> => {
     const engine = getAudioEngine();
     try {
-      const unlocking = engine.unlock();
       const activation = typeof navigator === 'undefined' ? undefined : navigator.userActivation;
       if (activation && !activation.hasBeenActive && !engine.isUnlocked()) {
-        // Unlocking now waits for a tap that may never come, and would then play
-        // on top of whatever that tap started.
-        const opened = await Promise.race([
-          unlocking.then(() => true),
-          new Promise<false>((resolve) => setTimeout(() => resolve(false), 700)),
-        ]);
-        if (!opened) {
-          set({ sound: 'blocked' });
-          return false;
-        }
+        // Unlocking now would wait for a tap that may never come, then play on top
+        // of whatever that tap started. No point fetching sounds for it either.
+        set({ sound: 'blocked' });
+        return false;
       }
-      await unlocking;
+      await engine.unlock();
 
       const missing = [
         ...new Set(events.flatMap((event) => ('instrument' in event ? [event.instrument] : []))),
@@ -630,15 +627,26 @@ export const useDrillStore = create<DrillState>((set, getState) => {
       phase: 'asking',
     });
 
-    // Warm the instruments this session will use, so the first question does
-    // not sit silent while samples arrive. One that fails here gets another try,
-    // and says so if that fails too, when a question needs it.
-    const engine = getAudioEngine();
-    await Promise.all(
-      [...new Set(questions.map((question) => question.voicing.instrument))].map((id) =>
-        engine.loadInstrument(id).catch(() => undefined),
-      ),
-    );
+    // The first question fetches what it needs when it plays. The rest follow one
+    // at a time, in the order they come up, so they don't slow that one down. One
+    // that fails here gets another try when its question comes.
+    const later = [...new Set(questions.map((question) => question.voicing.instrument))];
+    const current = () => getState().sessionIds === sessionIds;
+    const warm = async () => {
+      if (!current()) return;
+      // Nothing can sound until a tap, so there's nothing to fetch for yet.
+      if (getState().sound === 'blocked') {
+        warmTimer = setTimeout(() => void warm(), WARM_AFTER_MS);
+        return;
+      }
+      for (const id of later) {
+        if (!current()) return;
+        await getAudioEngine()
+          .loadInstrument(id)
+          .catch(() => undefined);
+      }
+    };
+    warmTimer = setTimeout(() => void warm(), WARM_AFTER_MS);
   };
 
   return {
@@ -954,6 +962,8 @@ export const useDrillStore = create<DrillState>((set, getState) => {
     },
 
     reset() {
+      if (warmTimer !== null) clearTimeout(warmTimer);
+      warmTimer = null;
       chooseNext = undefined;
       clearAnswerable();
       clearAutoAdvance();

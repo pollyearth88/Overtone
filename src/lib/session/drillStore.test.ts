@@ -785,6 +785,8 @@ describe('the drill session', () => {
       try {
         await useDrillStore.getState().playQuestion();
         expect(useDrillStore.getState()).toMatchObject({ sound: 'blocked', isPlaying: false });
+        expect(engine.unlock).not.toHaveBeenCalled();
+        expect(engine.loadInstrument).not.toHaveBeenCalled();
         expect(engine.playSequence).not.toHaveBeenCalled();
       } finally {
         vi.unstubAllGlobals();
