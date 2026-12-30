@@ -281,6 +281,36 @@ try {
     check('writing the shared daily challenge is refused', forgeDaily.error !== null, forgeDaily);
   }
 
+  section('Alice tries to give herself what only the server can');
+  {
+    const plan = await alice.client.from('profiles').update({ plan: 'pro' }).eq('id', alice.id);
+    check('changing her own plan is refused', plan.error !== null, plan);
+
+    const challenge = await alice.client.from('challenges').insert({
+      creator_id: alice.id,
+      mode: 'chords',
+      level: 1,
+      seed: 'known',
+      creator_score: 1000,
+    });
+    check('writing a challenge score is refused', challenge.error !== null, challenge);
+
+    const friend = await alice.client
+      .from('friendships')
+      .insert({ user_id: alice.id, friend_id: bob.id, status: 'accepted' });
+    check('making herself Bob’s friend is refused', friend.error !== null, friend);
+
+    const reports = await alice.client.from('reports').select('id');
+    check('reading reports is refused', reports.error !== null, reports);
+
+    const board = await alice.client.rpc('leaderboard', { board: 'today' });
+    check(
+      'leaderboards wait for a username',
+      board.error?.message === 'Choose a username first',
+      board,
+    );
+  }
+
   section('Bob is still intact after all that');
   {
     const { data } = await bob.client.from('answers').select('id');

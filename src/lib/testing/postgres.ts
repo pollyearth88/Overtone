@@ -63,17 +63,34 @@ const PGTAP = `
 export async function createTestDatabase(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(PLATFORM);
+  await applyMigrations(db, () => true);
+  return db;
+}
+
+/** An empty platform, for a test that applies migrations in stages. */
+export async function createEmptyDatabase(): Promise<PGlite> {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  await db.exec(PLATFORM);
+  return db;
+}
+
+/** Runs the chosen migrations in order and returns their names. */
+export async function applyMigrations(
+  db: PGlite,
+  chosen: (file: string) => boolean,
+): Promise<string[]> {
   const folder = join(SUPABASE, 'migrations');
-  for (const file of readdirSync(folder)
-    .filter((name) => name.endsWith('.sql'))
-    .sort()) {
+  const files = readdirSync(folder)
+    .filter((name) => name.endsWith('.sql') && chosen(name))
+    .sort();
+  for (const file of files) {
     try {
       await db.exec(readFileSync(join(folder, file), 'utf8'));
     } catch (cause) {
       throw new Error(`${file}: ${cause instanceof Error ? cause.message : String(cause)}`);
     }
   }
-  return db;
+  return files;
 }
 
 /** Runs a pgTAP file from supabase/tests, translating the psql-only syntax. */
