@@ -14,6 +14,7 @@ import { PlayButton } from './PlayButton';
 import { SessionSummary } from './SessionSummary';
 import { SlotRow } from './SlotRow';
 import { InputPicker, InstrumentInput } from './InstrumentInput';
+import { MidiInput } from './MidiInput';
 import { answerMarks } from '@/lib/modes/instrumentLabels';
 import { useSettingsStore } from '@/lib/settings/store';
 import { useDrillStore, type DrillKind } from '@/lib/session/drillStore';
@@ -322,13 +323,14 @@ export function DrillBody({
     definition.instrumentInput && answerInput !== 'buttons' ? answerInput : null;
 
   /**
-   * A note from the piano or fretboard: it always sounds (on the instrument
-   * it was played on), and while asking it also answers — or fills the next
-   * slot — if the degree it lands on is available.
+   * A note from the piano, the fretboard or a MIDI keyboard: it sounds (on
+   * the instrument showing), and while asking it also answers — or fills the
+   * next slot — if the degree it lands on is available. A MIDI keyboard can
+   * turn the sound off, and only the first note of a chord answers.
    */
-  const onInstrumentNote = (note: string) => {
-    void playTap(note, instrumentInput === 'fretboard' ? 'guitar-acoustic' : 'piano');
-    if (phase !== 'asking' || slotsFull) return;
+  const onInstrumentNote = (note: string, { sound = true, answers = true } = {}) => {
+    if (sound) void playTap(note, instrumentInput === 'fretboard' ? 'guitar-acoustic' : 'piano');
+    if (!answers || phase !== 'asking' || slotsFull) return;
     const id = definition.choiceForNote?.(question, note) ?? null;
     if (id === null) return;
     const choice = question.choices.find((candidate) => candidate.id === id);
@@ -479,6 +481,13 @@ export function DrillBody({
       ) : (
         <ChoiceGrid {...gridProps} shortcutFor={(_, position) => indexShortcutLabel(position)} />
       )}
+
+      {definition.instrumentInput ? (
+        <MidiInput
+          onNote={onInstrumentNote}
+          notice={instrumentInput ? null : (notice?.text ?? '')}
+        />
+      ) : null}
 
       {lockedCount > 0 ? (
         <p className="text-muted text-center text-xs">
