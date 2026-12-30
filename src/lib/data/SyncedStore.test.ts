@@ -136,6 +136,10 @@ function fakeRemote() {
       guard('getRecentAnswers');
       return [...state.answers].reverse();
     },
+    async listAnswers() {
+      guard('listAnswers');
+      return [...state.answers];
+    },
     async getSkillProgress(mode: string) {
       guard('getSkillProgress');
       return state.progress.find((progress) => progress.mode === mode) ?? null;
@@ -617,5 +621,42 @@ describe('streak days', () => {
     const { store, local } = build();
     await local.recordActiveDay('2026-12-01');
     expect(await store.listActiveDays()).toEqual([]);
+  });
+});
+
+describe('the whole history', () => {
+  const query = { mode: 'scaleDegrees' } as const;
+
+  it('comes from the server', async () => {
+    const { store, local, state } = build();
+    const session = await store.startSession(NEW_SESSION);
+    await store.recordAnswer(answer(session.id));
+    await local.clear();
+    expect(await store.listAnswers(query)).toHaveLength(1);
+    expect(state.calls).toContain('listAnswers');
+  });
+
+  it('comes from the mirror when the server can’t be reached', async () => {
+    const { store, state } = build();
+    const session = await store.startSession(NEW_SESSION);
+    await store.recordAnswer(answer(session.id));
+    state.mode = 'offline';
+    expect(await store.listAnswers(query)).toHaveLength(1);
+  });
+
+  it('comes from the mirror while anything is queued', async () => {
+    const { store, state } = build();
+    const session = await store.startSession(NEW_SESSION);
+    state.mode = 'offline';
+    await store.recordAnswer(answer(session.id));
+    state.mode = 'online';
+    expect(await store.listAnswers(query)).toHaveLength(1);
+    expect(state.calls).not.toContain('listAnswers');
+  });
+
+  it('doesn’t hide a refusal', async () => {
+    const { store, state } = build();
+    state.mode = 'refusing';
+    await expect(store.listAnswers(query)).rejects.toBeInstanceOf(SupabaseStoreError);
   });
 });

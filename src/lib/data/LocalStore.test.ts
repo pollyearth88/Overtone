@@ -207,6 +207,24 @@ describe('LocalStore', () => {
       expect(recent[0]?.chosenId).toBe('second');
     });
 
+    it('lists one mode’s whole history oldest first, from a given moment', async () => {
+      const base = { ...answer(), sessionId: 's' };
+      for (const [id, day] of [
+        ['b', '02'],
+        ['c', '03'],
+        ['a', '01'],
+      ] as const) {
+        await subject.putAnswer({ ...base, id, answeredAt: `2026-12-${day}T00:00:00.000Z` });
+      }
+      await subject.recordAnswer(answer({ mode: 'intervals' }));
+      const days = async (since?: string) =>
+        (await subject.listAnswers({ mode: 'scaleDegrees', ...(since ? { since } : {}) })).map(
+          (record) => record.answeredAt.slice(8, 10),
+        );
+      expect(await days()).toEqual(['01', '02', '03']);
+      expect(await days('2026-12-02T00:00:00.000Z')).toEqual(['02', '03']);
+    });
+
     it('respects a limit — the adaptive window only wants twenty', async () => {
       for (let i = 0; i < 30; i += 1) await subject.recordAnswer(answer());
       expect(await subject.getRecentAnswers({ mode: 'scaleDegrees', limit: 20 })).toHaveLength(20);

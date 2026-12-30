@@ -123,6 +123,18 @@ export interface RecentAnswersQuery {
   limit?: number;
 }
 
+/** The part of an answer the Stats tab reads. Narrow, because it reads all of them. */
+export type HistoryAnswer = Pick<
+  AnswerRecord,
+  'itemKey' | 'chosenId' | 'correctId' | 'correct' | 'responseMs' | 'answeredAt'
+>;
+
+export interface HistoryQuery {
+  mode: RecordedModeId;
+  /** Only answers at or after this ISO timestamp. Everything when left out. */
+  since?: string;
+}
+
 /**
  * Persistence. `LocalStore` implements it now; `SupabaseStore` will implement it
  * in Phase 4 and the app will not notice.
@@ -141,6 +153,11 @@ export interface DataStore {
   getSessionAnswers(sessionId: string): Promise<AnswerRecord[]>;
   /** Newest first. The adaptive rule's input. */
   getRecentAnswers(query: RecentAnswersQuery): Promise<AnswerRecord[]>;
+  /**
+   * Every matching answer, oldest first, however many there are. `LocalStore`
+   * only has the newest 5000 to give.
+   */
+  listAnswers(query: HistoryQuery): Promise<HistoryAnswer[]>;
 
   getItemStats(mode: RecordedModeId): Promise<ItemStat[]>;
   saveItemStat(stat: ItemStat): Promise<void>;

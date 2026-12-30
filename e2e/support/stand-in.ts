@@ -169,10 +169,12 @@ async function table(
           return `${name(column)} ${direction === 'desc' ? 'desc' : 'asc'}`;
         });
       const limit = query.get('limit');
+      const offset = query.get('offset');
       const { rows } = await db.query<{ row: unknown }>(
         `select to_jsonb(r) as row from (select ${columns} from ${from}${filter}` +
           (order.length > 0 ? ` order by ${order.join(', ')}` : '') +
           (limit === null ? '' : ` limit ${Number(limit)}`) +
+          (offset === null ? '' : ` offset ${Number(offset)}`) +
           ') r',
         values,
       );
