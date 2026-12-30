@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeStreak, localDay } from './streak';
+import { addDays, computeStreak, daysBetween, localDay, startOfWeek, streakRuns } from './streak';
 
 /** Every day from `from` to `to`, inclusive. */
 function range(from: string, to: string): string[] {
@@ -161,5 +161,61 @@ describe('daylight saving', () => {
   it('spends one freeze, not two, on a missed 23-hour day', () => {
     const streak = computeStreak(['2027-03-13', '2027-03-15'], '2027-03-15');
     expect(streak).toMatchObject({ current: 2, frozenDays: ['2027-03-14'] });
+  });
+});
+
+describe('calendar arithmetic', () => {
+  it('crosses months, years and leap days', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2028-03-01', -1)).toBe('2028-02-29');
+    expect(daysBetween('2026-12-30', '2027-01-02')).toBe(3);
+  });
+
+  it('starts weeks on Monday', () => {
+    expect(startOfWeek('2026-12-07')).toBe('2026-12-07');
+    expect(startOfWeek('2026-12-13')).toBe('2026-12-07');
+    expect(startOfWeek('2026-12-14')).toBe('2026-12-14');
+  });
+});
+
+describe('streak history', () => {
+  it('is empty before any practice', () => {
+    expect(streakRuns([], '2026-12-10')).toEqual([]);
+  });
+
+  it('lists every run, newest first, with only a live one marked current', () => {
+    const days = [...range('2026-11-02', '2026-11-04'), ...range('2026-12-08', '2026-12-10')];
+    expect(streakRuns(days, '2026-12-10')).toEqual([
+      { start: '2026-12-08', end: '2026-12-10', length: 3, frozenDays: [], current: true },
+      { start: '2026-11-02', end: '2026-11-04', length: 3, frozenDays: [], current: false },
+    ]);
+  });
+
+  it('keeps a run going over a freeze, and says which day it covered', () => {
+    const days = [...range('2026-12-07', '2026-12-08'), '2026-12-10'];
+    expect(streakRuns(days, '2026-12-10')).toEqual([
+      {
+        start: '2026-12-07',
+        end: '2026-12-10',
+        length: 3,
+        frozenDays: ['2026-12-09'],
+        current: true,
+      },
+    ]);
+  });
+
+  it('agrees with computeStreak', () => {
+    const days = [
+      ...range('2026-10-01', '2026-10-09'),
+      ...range('2026-10-11', '2026-10-14'),
+      '2026-11-20',
+      ...range('2026-12-05', '2026-12-08'),
+    ];
+    for (const today of ['2026-10-12', '2026-12-08', '2026-12-10', '2026-12-30']) {
+      const streak = computeStreak(days, today);
+      const runs = streakRuns(days, today);
+      expect(Math.max(...runs.map((run) => run.length))).toBe(streak.best);
+      expect(runs.find((run) => run.current)?.length ?? 0).toBe(streak.current);
+    }
   });
 });

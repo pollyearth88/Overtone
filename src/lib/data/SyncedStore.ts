@@ -49,6 +49,8 @@ import {
 import type {
   AnswerRecord,
   DataStore,
+  HistoryAnswer,
+  HistoryQuery,
   ItemStat,
   NewAnswer,
   NewSession,
@@ -466,6 +468,15 @@ export class SyncedStore implements DataStore {
     return this.read(
       () => this.remote.getRecentAnswers(query),
       () => this.local.getRecentAnswers(query),
+    );
+  }
+
+  listAnswers(query: HistoryQuery): Promise<HistoryAnswer[]> {
+    if (this.pending > 0) return this.local.listAnswers(query);
+
+    return this.read(
+      () => this.remote.listAnswers(query),
+      () => this.local.listAnswers(query),
     );
   }
 

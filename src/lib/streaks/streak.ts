@@ -47,6 +47,20 @@ function weekOf(n: number): number {
   return Math.floor((n + 3) / 7);
 }
 
+export function addDays(day: string, count: number): string {
+  return toDay(toNumber(day) + count);
+}
+
+/** Whole days from `from` to `to`. */
+export function daysBetween(from: string, to: string): number {
+  return toNumber(to) - toNumber(from);
+}
+
+/** The Monday of the week `day` is in. */
+export function startOfWeek(day: string): string {
+  return toDay(weekOf(toNumber(day)) * 7 - 3);
+}
+
 export interface Streak {
   /** Days practised in the run that is still alive, or 0. */
   current: number;
@@ -71,52 +85,80 @@ function coverGap(from: number, to: number, usedWeeks: ReadonlySet<number>): num
   return missed;
 }
 
-export function computeStreak(days: readonly string[], today: string): Streak {
+/** One unbroken stretch of practice. */
+export interface StreakRun {
+  /** The first and last days practised. */
+  start: string;
+  end: string;
+  /** Days practised. Days a freeze covered are not counted. */
+  length: number;
+  /** Missed days a freeze covered, oldest first. */
+  frozenDays: string[];
+  /** Whether it can still be carried on. Only ever true of the latest run. */
+  current: boolean;
+}
+
+/** Every run, oldest first, and the weeks whose freeze is gone. */
+function walk(days: readonly string[], today: string) {
   const now = toNumber(today);
   // Someone who flew west can have practised "tomorrow". It counts from then.
   const practised = [...new Set(days.map(toNumber))]
     .filter((n) => Number.isFinite(n) && n <= now)
     .sort((a, b) => a - b);
 
-  let run = 0;
-  let best = 0;
+  const runs: StreakRun[] = [];
   let last: number | null = null;
-  let frozen: number[] = [];
   // Kept across broken runs: a week has one freeze, whichever run used it.
   const usedWeeks = new Set<number>();
 
-  const spend = (missed: readonly number[]) => {
+  const spend = (run: StreakRun, missed: readonly number[]) => {
     for (const n of missed) usedWeeks.add(weekOf(n));
-    frozen = [...frozen, ...missed];
+    run.frozenDays.push(...missed.map(toDay));
   };
 
   for (const day of practised) {
+    const run = runs.at(-1);
     const missed = last === null ? null : coverGap(last, day, usedWeeks);
-    if (missed) {
-      spend(missed);
-      run += 1;
+    if (run && missed) {
+      spend(run, missed);
+      run.end = toDay(day);
+      run.length += 1;
     } else {
-      run = 1;
-      frozen = [];
+      runs.push({
+        start: toDay(day),
+        end: toDay(day),
+        length: 1,
+        frozenDays: [],
+        current: false,
+      });
     }
-    best = Math.max(best, run);
     last = day;
   }
 
   // Everything up to yesterday is settled. Today is still open.
+  const latest = runs.at(-1);
   const pending = last === null ? null : coverGap(last, now, usedWeeks);
-  if (pending) {
-    spend(pending);
-  } else {
-    run = 0;
-    frozen = [];
+  if (latest && pending) {
+    spend(latest, pending);
+    latest.current = true;
   }
 
+  return { runs, usedWeeks, activeToday: last === now, now };
+}
+
+export function computeStreak(days: readonly string[], today: string): Streak {
+  const { runs, usedWeeks, activeToday, now } = walk(days, today);
+  const alive = runs.find((run) => run.current);
   return {
-    current: run,
-    best,
-    activeToday: last === now,
+    current: alive?.length ?? 0,
+    best: runs.reduce((best, run) => Math.max(best, run.length), 0),
+    activeToday,
     freezeAvailable: !usedWeeks.has(weekOf(now)),
-    frozenDays: frozen.map(toDay),
+    frozenDays: alive?.frozenDays ?? [],
   };
+}
+
+/** Every streak there has been, newest first. */
+export function streakRuns(days: readonly string[], today: string): StreakRun[] {
+  return walk(days, today).runs.reverse();
 }

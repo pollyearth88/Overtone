@@ -24,6 +24,8 @@ import { dueItemKeys } from '../learning/leitner';
 import type {
   AnswerRecord,
   DataStore,
+  HistoryAnswer,
+  HistoryQuery,
   ItemStat,
   NewAnswer,
   NewSession,
@@ -198,6 +200,10 @@ export class LocalStore implements DataStore {
 
     const newestFirst = [...matching].sort((a, b) => b.answeredAt.localeCompare(a.answeredAt));
     return query.limit === undefined ? newestFirst : newestFirst.slice(0, query.limit);
+  }
+
+  async listAnswers(query: HistoryQuery): Promise<HistoryAnswer[]> {
+    return (await this.getRecentAnswers(query)).reverse();
   }
 
   // --- spaced review ---

@@ -42,6 +42,8 @@ import type { Database, Json } from '../supabase/database.types';
 import type {
   AnswerRecord,
   DataStore,
+  HistoryAnswer,
+  HistoryQuery,
   ItemStat,
   LeitnerBox,
   NewAnswer,
@@ -95,6 +97,9 @@ function fail(operation: string, error: PostgrestError): never {
     throw new TypeError(`${operation}: ${error.message}`);
   throw new SupabaseStoreError(operation, error);
 }
+
+/** The most rows Supabase returns for one request, by default. */
+const PAGE_ROWS = 1000;
 
 /** `crypto.randomUUID` is in every browser we target, and in Node 24. */
 export function newRecordId(): string {
@@ -462,6 +467,38 @@ export class SupabaseStore implements DataStore {
     const { data, error } = await request;
     if (error) fail('getRecentAnswers', error);
     return (data ?? []).map(toAnswer);
+  }
+
+  async listAnswers(query: HistoryQuery): Promise<HistoryAnswer[]> {
+    const answers: HistoryAnswer[] = [];
+    for (;;) {
+      // Oldest first, so an answer recorded between two pages lands after them
+      // and can't push a row from one into the other. `id` settles ties.
+      let request = this.client
+        .from('answers')
+        .select('item_key,chosen_id,correct_id,correct,response_ms,answered_at')
+        .eq('user_id', this.userId)
+        .eq('mode', query.mode)
+        .order('answered_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(answers.length, answers.length + PAGE_ROWS - 1);
+      if (query.since !== undefined) request = request.gte('answered_at', query.since);
+
+      const { data, error } = await request;
+      if (error) fail('listAnswers', error);
+      const rows = data ?? [];
+      for (const row of rows) {
+        answers.push({
+          itemKey: row.item_key,
+          chosenId: row.chosen_id,
+          correctId: row.correct_id,
+          correct: row.correct,
+          responseMs: row.response_ms,
+          answeredAt: row.answered_at,
+        });
+      }
+      if (rows.length < PAGE_ROWS) return answers;
+    }
   }
 
   // --- spaced review ---
