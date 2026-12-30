@@ -64,6 +64,22 @@ describe('Piano', () => {
   });
 
   describe('as an input', () => {
+    it('gives black keys 44px to touch on a phone, without overlapping', () => {
+      const { container } = render(<Piano octaves={1} onKeyPress={vi.fn()} />);
+      const areas = [...container.querySelectorAll('[data-hit]')].map((path) => {
+        const [, x, width] = /^M([\d.]+) 0h([\d.]+)/.exec(path.getAttribute('d') ?? '') ?? [];
+        return { x: Number(x), width: Number(width) };
+      });
+      expect(areas).toHaveLength(5);
+      // 390px screen, 16px gutters, seven white keys of 24 units.
+      const pixels = (390 - 32) / (7 * 24);
+      for (const area of areas) expect(area.width * pixels).toBeGreaterThanOrEqual(44);
+      areas.reduce((previous, area) => {
+        expect(area.x).toBeGreaterThanOrEqual(previous.x + previous.width);
+        return area;
+      });
+    });
+
     it('makes every key a button that reports its note when tapped', () => {
       const onKeyPress = vi.fn();
       render(<Piano octaves={1} onKeyPress={onKeyPress} />);

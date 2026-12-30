@@ -121,3 +121,18 @@ test('mixed review starts from Practice and mixes modes', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText(/^1\/20$/)).toBeVisible();
 });
+
+test('practise chosen items: only those come up, and the session belongs to Stats', async ({
+  page,
+}) => {
+  await openDrill(
+    page,
+    '/drill/focus?mode=intervals&items=intervals%3AP5,intervals%3AP8',
+  );
+  await expect(page.getByRole('heading', { name: 'Which interval is that?' })).toBeVisible();
+  await firstAnswer(page).click();
+  await expect(page.getByText(/^Rising · /)).toBeVisible();
+
+  await page.goto('/drill/focus?mode=intervals&items=nonsense');
+  await expect(page.getByRole('heading', { name: 'Nothing to practise here' })).toBeVisible();
+});

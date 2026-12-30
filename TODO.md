@@ -382,7 +382,7 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 - [x] Progressions and dictation use 20 questions like every mode (80–100
       scored parts) — probably too long for "about five minutes". — 12 and 15
       since Phase 6, with 10-question level tests.
-- [ ] Black piano keys are ~32px wide on a phone; check on a real device.
+- [x] Black piano keys are ~32px wide on a phone. — 47px to touch since v1.
 - [x] Playwright still is not in CI (the `next` security-notice exit).
 
 ## Phase 6 — Placement test, daily challenge, streaks (code done)

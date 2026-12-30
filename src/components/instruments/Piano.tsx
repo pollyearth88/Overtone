@@ -54,6 +54,12 @@ const WHITE_H = 100;
 const BLACK_W = 15;
 const BLACK_H = 62;
 const LABEL_H = 22;
+/**
+ * How wide a black key is to touch: 47px on a 390px phone, against 32px drawn.
+ * Neighbouring black keys are 24 apart, so they never overlap. The white keys
+ * give up some of their top, and keep all of the part below.
+ */
+const BLACK_HIT_W = 22;
 
 interface KeyShape {
   midi: number;
@@ -246,6 +252,13 @@ export function Piano({
         )}
       >
         {shape}
+        {key.black ? (
+          <path
+            data-hit
+            d={`M${key.center - BLACK_HIT_W / 2} 0h${BLACK_HIT_W}v${BLACK_H + 1}h-${BLACK_HIT_W}z`}
+            className="fill-transparent"
+          />
+        ) : null}
         {onKey}
       </g>
     );

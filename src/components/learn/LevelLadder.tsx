@@ -81,6 +81,9 @@ export function LevelLadder({ mode }: LevelLadderProps) {
           value={skill.percent}
           label={`Level ${current} progress`}
         />
+        {skill.testLeft ? (
+          <p className="mt-2 text-sm font-medium">Pass the level test to finish</p>
+        ) : null}
 
         <div className="mt-4 flex flex-col gap-2">
           <Link href={`${drill}?level=${current}&kind=practice`}>

@@ -28,7 +28,7 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 - [ ] 2. MIDI
 - [ ] 3. Offline
 - [ ] 4. Desktop layout
-- [ ] 5. Black keys and the 70% bar
+- [x] 5. Black keys and the 70% bar
 - [ ] 6. Polish pass
 - [ ] 7. About, privacy, terms
 - [ ] 8. Metadata, share image, 404, headers

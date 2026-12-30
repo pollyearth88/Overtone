@@ -25,6 +25,8 @@ export interface SkillView {
   /** 0-100, the bar on Home and Learn. */
   percent: number;
   mastered: boolean;
+  /** Every answer earned, so only the level test is left. The bar waits at 70% here. */
+  testLeft: boolean;
   /** Spaced-review items currently due. */
   dueItemKeys: string[];
 }
@@ -75,6 +77,7 @@ export async function loadSkillView(
       mastered,
     }),
     mastered,
+    testLeft: !mastered && progress.unlockedChoices >= totalChoices,
     dueItemKeys,
   };
 }

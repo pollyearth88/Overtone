@@ -28,6 +28,9 @@ function SkillRow({ skill }: { skill: SkillView }) {
             value={skill.percent}
             label={`${skill.name} level ${skill.level} progress`}
           />
+          {skill.testLeft ? (
+            <p className="mt-1.5 text-xs font-medium">Pass the level test to finish</p>
+          ) : null}
         </div>
         <ChevronRightIcon width={18} height={18} className="text-muted shrink-0" />
       </Link>
