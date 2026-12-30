@@ -9,6 +9,16 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PORT = 3100;
 
+/**
+ * Set over whatever `.env.local` says, so a test run can never reach the hosted
+ * project. Nothing listens here: each test answers the requests it cares about.
+ */
+const STAND_IN = {
+  NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54399',
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'stand-in-key',
+  SUPABASE_SERVICE_ROLE_KEY: '',
+};
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -30,5 +40,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    env: STAND_IN,
   },
 });

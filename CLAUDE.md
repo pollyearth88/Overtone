@@ -296,9 +296,8 @@ authenticated, service_role`, so a new function arrives with four grants.
   (`overtone:chord-flashcards`), not `DataStore`: "Reset score" has to work
   and `answers` is append-only. A session starts lazily on the first grade and
   closes on mode change, leaving the tab, or `pagehide`.
-- **`next dev` and `next build` sometimes exit with code 1 after printing a
-  "security vulnerability" notice**, on every other run. Rerunning works. That
-  is also why Playwright is not in CI yet: a fresh runner may hit it each time.
+- **Next is held to `~16.4.6`** (16.4.x patches only). 16.4.0 had a known
+  vulnerability and stopped builds with a notice.
 
 ### Phase 5 gotchas
 

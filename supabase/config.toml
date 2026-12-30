@@ -77,6 +77,12 @@ secure_password_change = false
 subject = "Your Overtone sign-in link"
 content_path = "./supabase/templates/magic_link.html"
 
+# A first-time address gets this one instead. Hosted: Authentication → Emails →
+# Confirm sign up.
+[auth.email.template.confirmation]
+subject = "Your Overtone sign-in link"
+content_path = "./supabase/templates/confirm_signup.html"
+
 [auth.external.google]
 # Flip to true once the client id and secret are in the environment. The hosted
 # project is configured in the dashboard instead; see supabase/README.md.

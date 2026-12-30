@@ -1,0 +1,17 @@
+<!--
+  Confirm sign up email: what a first-time address gets instead of the magic
+  link. Same wording and same link shape as magic_link.html, which explains why
+  it uses RedirectTo and TokenHash.
+
+  The one difference is `type=email`, which is what verifyOtp() expects for a
+  sign-up token. /auth/confirm accepts it.
+-->
+<p>Hi,</p>
+
+<p>Here is your sign-in link for Overtone. It works once, and expires in an hour.</p>
+
+<p>
+  <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email"> Sign in to Overtone </a>
+</p>
+
+<p>If you did not ask for this, you can ignore it — nobody can sign in without the link.</p>

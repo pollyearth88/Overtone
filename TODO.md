@@ -308,7 +308,7 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
       Phase 4's six were applied through the connector too. Verified with the CLI:
       `supabase migration list` shows all eight matching, and `pnpm db:push --dry-run`
       reports "Remote database is up to date."
-- [ ] Add Playwright to CI once `next build` stops exiting on its
+- [x] Add Playwright to CI once `next build` stops exiting on its
       security-upgrade notice (see CLAUDE.md gotcha).
 - [x] Dark mode draws the piano inverted (black keys in `text`, which is cream
       in dark). — fixed in Phase 5 with `key-white` / `key-black` / `key-edge`
@@ -383,7 +383,7 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
       scored parts) — probably too long for "about five minutes". — 12 and 15
       since Phase 6, with 10-question level tests.
 - [ ] Black piano keys are ~32px wide on a phone; check on a real device.
-- [ ] Playwright still is not in CI (the `next` security-notice exit).
+- [x] Playwright still is not in CI (the `next` security-notice exit).
 
 ## Phase 6 — Placement test, daily challenge, streaks (code done)
 
@@ -398,12 +398,12 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
 
 ### Setup still needed
 
-- [ ] Apply the four `20261230…` migrations to the hosted project
-- [ ] Set `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
+- [x] Apply the four `20261230…` migrations to the hosted project
+- [x] Set `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
       and `VAPID_PRIVATE_KEY` in Vercel
-- [ ] Add the two Vault secrets for reminders (`supabase/README.md` → "Scheduled jobs")
+- [x] Add the two Vault secrets for reminders (`supabase/README.md` → "Scheduled jobs")
 - [ ] Run `pnpm db:types` afterwards; the types were edited by hand to match
-- [ ] Upgrade Next.js: 16.4.0 has a known security vulnerability
+- [x] Upgrade Next.js: 16.4.0 has a known security vulnerability
 
 ### Carried into Phase 7
 

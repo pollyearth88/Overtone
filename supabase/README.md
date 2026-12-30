@@ -33,10 +33,10 @@ nothing to install globally.
 | `20261014035430_drop_level_within_unlocked_check.sql` | Removes a CHECK that was wrong                                                                      |
 | `20261130051852_chord_flashcards_mode.sql`            | Adds `chord-flashcards` to `mode_id` (alone: a new enum value can't be used in its own transaction) |
 | `20261130051854_chord_flashcards_practice_only.sql`   | Keeps the self-graded mode off daily challenges, friend challenges and non-practice sessions        |
-| `20261230000100_daily_challenge_server.sql`           | `ensure_daily_challenge`, `daily_standing`; only the server writes `daily_results`                  |
-| `20261230000200_active_days.sql`                      | The days a user practised, which streaks are computed from                                          |
-| `20261230000300_push_reminders.sql`                   | Push subscriptions, `save_push_subscription`, `claim_due_reminders`                                 |
-| `20261230000400_schedules.sql`                        | `pg_cron` jobs: daily challenge at 00:00 UTC, reminders hourly                                      |
+| `20261230210543_daily_challenge_server.sql`           | `ensure_daily_challenge`, `daily_standing`; only the server writes `daily_results`                  |
+| `20261230210548_active_days.sql`                      | The days a user practised, which streaks are computed from                                          |
+| `20261230210601_push_reminders.sql`                   | Push subscriptions, `save_push_subscription`, `claim_due_reminders`                                 |
+| `20261230210608_schedules.sql`                        | `pg_cron` jobs: daily challenge at 00:00 UTC, reminders hourly                                      |
 
 Filenames carry the version the hosted project recorded when each was applied
 (they were applied through the Supabase connector, which stamps the apply time),
@@ -185,7 +185,21 @@ returns to `/auth/confirm?code=…`, and `/auth/confirm` only reads
 `token_hash`. `/auth/callback` is the route that handles `?code=`; Google OAuth
 always uses it.
 
-### 3. Google sign-in — Authentication → Providers → Google
+### 3. Confirm sign up template — Authentication → Emails → Confirm sign up
+
+Someone signing in for the first time gets this email instead of the magic
+link. Replace its body with `supabase/templates/confirm_signup.html` and use the
+same subject. It is the same email except that the link ends in `type=email`:
+
+```html
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email"></a>
+```
+
+To check it: sign in with an address that has never been used. The link should
+start with your own domain and `/auth/confirm`, and land you on the username
+page. If it starts with `supabase.co`, the template hasn't been changed.
+
+### 4. Google sign-in — Authentication → Providers → Google
 
 1. Google Cloud console → APIs & Services → Credentials → OAuth 2.0 Client ID,
    type **Web application**.
