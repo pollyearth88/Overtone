@@ -136,7 +136,6 @@ export function LevelLadder({ mode }: LevelLadderProps) {
                     state === 'current'
                       ? 'border-primary bg-surface'
                       : 'border-border bg-surface hover:border-primary/40',
-                    state === 'locked' && 'opacity-70',
                   )}
                 >
                   <span
@@ -153,7 +152,9 @@ export function LevelLadder({ mode }: LevelLadderProps) {
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{spec.label}</span>
+                    <span className={cn('block font-medium', state === 'locked' && 'text-muted')}>
+                      {spec.label}
+                    </span>
                     <span className="text-muted block text-xs">
                       {spec.choiceCount} answers{spec.detail ? ` · ${spec.detail}` : ''}
                     </span>

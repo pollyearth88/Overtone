@@ -17,14 +17,16 @@ export default function HomePage() {
       <main
         id="main"
         data-wide
-        className="mt-6 grid gap-6 lg:-mt-8 lg:grid-cols-2 lg:items-start lg:gap-x-10"
+        className="mt-6 grid gap-6 lg:mt-2 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-10"
       >
         <div className="contents lg:flex lg:flex-col lg:gap-6">
           <Greeting />
           <DailyChallengeCard />
           <ReminderOffer />
         </div>
-        <SkillList />
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <SkillList />
+        </div>
         <FriendChallengeRow />
       </main>
     </>

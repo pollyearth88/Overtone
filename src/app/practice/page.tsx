@@ -11,9 +11,7 @@ export default function PracticePage() {
   return (
     <main id="main" data-wide className="pt-2">
       <h1 className="text-2xl font-semibold tracking-tight">Practice</h1>
-      <p className="text-muted mt-1 text-sm">
-        A 20-question session, about five minutes, in any mode.
-      </p>
+      <p className="text-muted mt-1 text-sm">About five minutes a session, in any skill.</p>
 
       <div className="mt-5">
         <PracticeOptions />
