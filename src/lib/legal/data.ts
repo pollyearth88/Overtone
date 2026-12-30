@@ -103,6 +103,11 @@ export const DEVICE_DATA: readonly DeviceData[] = [
     what: 'Your drill settings, what you play, your experience, and light or dark mode.',
   },
   {
+    title: 'MIDI keyboard',
+    keys: ['overtone:midi'],
+    what: 'Whether you use one, which one, and whether its notes play through the app.',
+  },
+  {
     title: 'Flashcard scores',
     keys: ['overtone:chord-flashcards'],
     what: 'Your score and streak for each chord flashcard deck, and the deck you used last.',

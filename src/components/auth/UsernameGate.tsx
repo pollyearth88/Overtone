@@ -25,8 +25,16 @@ import { usePathname, useRouter } from 'next/navigation';
 
 import { useAuth } from './AuthProvider';
 
-/** Routes that must not bounce: the picker itself, and the auth callbacks. */
-const EXEMPT = ['/auth/username', '/auth/sign-in', '/auth/callback', '/auth/confirm'];
+/** Routes that must not bounce: signing in itself, and what you agree to by doing it. */
+const EXEMPT = [
+  '/auth/username',
+  '/auth/sign-in',
+  '/auth/callback',
+  '/auth/confirm',
+  '/about',
+  '/privacy',
+  '/terms',
+];
 
 export function UsernameGate() {
   const { needsUsername } = useAuth();

@@ -23,6 +23,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import Link from 'next/link';
+
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -164,7 +166,9 @@ export function DeleteAccount() {
         <p className="text-muted mt-0.5 text-xs">
           Clears every level, session, answer and review item, and your streak
           {signedIn ? ' on your account' : ''}.
-          {signedIn ? ' Your account stays.' : ' Nothing leaves this device either way.'}
+          {signedIn
+            ? ' Your account stays, with your daily and friend challenge results.'
+            : ' Nothing leaves this device either way.'}
         </p>
 
         {pending === 'reset' ? (
@@ -196,9 +200,13 @@ export function DeleteAccount() {
         <div className="border-border mt-5 border-t pt-5">
           <p className="text-sm font-medium">Delete my account</p>
           <p className="text-muted mt-0.5 text-xs">
-            Removes your account and all of its data: profile, username, progress, every session and
-            answer, your streak, and any challenges and friendships. This cannot be undone, and your
-            username becomes available to someone else.
+            Removes your account and what’s in it: profile, username, progress, every session and
+            answer, your streak, scores, challenges and friendships. This can’t be undone, and
+            someone else can then take your username. The{' '}
+            <Link href="/privacy#delete" className="text-text underline">
+              privacy policy
+            </Link>{' '}
+            lists the few things that stay.
           </p>
 
           {pending === 'delete' ? (

@@ -25,6 +25,7 @@ export function filesAlreadyLoaded(entries: readonly { name: string }[], origin:
 export function watchServiceWorker(onWaiting: (worker: ServiceWorker) => void): () => void {
   if (!('serviceWorker' in navigator)) return () => undefined;
   let stopped = false;
+  let observer: PerformanceObserver | null = null;
   const { serviceWorker } = navigator;
 
   const watch = (registration: ServiceWorkerRegistration) => {
@@ -42,17 +43,21 @@ export function watchServiceWorker(onWaiting: (worker: ServiceWorker) => void): 
     .then(async (registration) => {
       if (stopped) return;
       watch(registration);
-      const ready = await serviceWorker.ready;
-      ready.active?.postMessage({
-        type: 'save',
-        urls: filesAlreadyLoaded(performance.getEntriesByType('resource'), location.origin),
+      const { active } = await serviceWorker.ready;
+      // Watched rather than read once: a sound that was still on its way when the
+      // worker took over is only listed after it arrives, and never went through it.
+      observer = new PerformanceObserver((list) => {
+        const urls = filesAlreadyLoaded(list.getEntries(), location.origin);
+        if (urls.length > 0) active?.postMessage({ type: 'save', urls });
       });
+      observer.observe({ type: 'resource', buffered: true });
     })
     // Private windows can refuse. The app works as it did, just not offline.
     .catch(() => undefined);
 
   return () => {
     stopped = true;
+    observer?.disconnect();
   };
 }
 

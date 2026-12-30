@@ -30,7 +30,7 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 - [x] 4. Desktop layout
 - [x] 5. Black keys and the 70% bar
 - [ ] 6. Polish pass
-- [ ] 7. About, privacy, terms
+- [x] 7. About, privacy, terms
 - [x] 8. Metadata, share image, 404, headers
 - [ ] 9. Lighthouse
 - [ ] 10. Playwright flows

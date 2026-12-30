@@ -101,6 +101,9 @@ const SIGNED_OUT: [name: string, path: string, h1: string | RegExp][] = [
   ['sign-in', '/auth/sign-in', 'Sign in'],
   ['challenge-new-signed-out', '/challenge/new', 'Challenge a friend'],
   ['leaderboard-signed-out', '/leaderboard', 'Leaderboards'],
+  ['about', '/about', /About/],
+  ['privacy', '/privacy', 'Privacy policy'],
+  ['terms', '/terms', 'Terms'],
   ['offline', '/offline', 'You’re offline'],
   ['not-found', '/no-such-page', 'There’s nothing here'],
 ];
