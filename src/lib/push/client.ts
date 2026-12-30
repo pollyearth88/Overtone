@@ -1,6 +1,7 @@
 /** Turning reminders on and off in this browser. */
 
 import type { DataStore } from '../data/types';
+import { registerServiceWorker } from '../offline/register';
 import type { SupabaseBrowserClient } from '../supabase/client';
 
 /** Public by design: it identifies the sender, and the private half does the signing. */
@@ -82,7 +83,7 @@ export async function enableReminders(
   if (!VAPID_PUBLIC_KEY) return false;
   if ((await Notification.requestPermission()) !== 'granted') return false;
 
-  await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
+  await registerServiceWorker();
   const registration = await navigator.serviceWorker.ready;
   const subscription =
     (await registration.pushManager.getSubscription()) ??

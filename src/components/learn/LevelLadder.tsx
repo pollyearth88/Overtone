@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
@@ -38,9 +39,11 @@ export interface LevelLadderProps {
  */
 export function LevelLadder({ mode }: LevelLadderProps) {
   const definition = getMode(mode);
+  const { storeReady, userId } = useAuth();
   const [view, setView] = useState<{ mode: ModeId; skill: SkillView } | null>(null);
 
   useEffect(() => {
+    if (!storeReady) return;
     let cancelled = false;
     void loadSkillView(getDataStore(), getMode(mode)).then((skill) => {
       if (!cancelled) setView({ mode, skill });
@@ -48,7 +51,7 @@ export function LevelLadder({ mode }: LevelLadderProps) {
     return () => {
       cancelled = true;
     };
-  }, [mode]);
+  }, [mode, storeReady, userId]);
 
   // Tagged with the mode, so switching tabs shows "loading" rather than the
   // previous mode's numbers for a frame.

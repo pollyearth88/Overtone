@@ -17,6 +17,21 @@ function freshSeed(): string {
   return `foc${Math.trunc(Math.random() * 0xffffffff)}`;
 }
 
+export function NothingToPractise() {
+  return (
+    <main id="main" className="pt-2">
+      <h1 className="text-xl font-semibold">Nothing to practise here</h1>
+      <p className="text-muted mt-1 text-sm">That link doesn’t name anything Overtone asks.</p>
+      <Link
+        href="/stats"
+        className="bg-primary text-primary-fg rounded-control mt-4 inline-flex min-h-11 items-center px-4 font-medium"
+      >
+        Back to Stats
+      </Link>
+    </main>
+  );
+}
+
 /**
  * A practice session of particular items, from the Stats tab. The same drill as
  * every other session, with a different way of choosing questions.
@@ -58,20 +73,7 @@ export function FocusPractice({ mode, items }: { mode: ModeId; items: string }) 
 
   useDrillKeyboard(setShake);
 
-  if (nothing) {
-    return (
-      <main id="main" className="pt-2">
-        <h1 className="text-xl font-semibold">Nothing to practise here</h1>
-        <p className="text-muted mt-1 text-sm">That link doesn’t name anything Overtone asks.</p>
-        <Link
-          href="/stats"
-          className="bg-primary text-primary-fg rounded-control mt-4 inline-flex min-h-11 items-center px-4 font-medium"
-        >
-          Back to Stats
-        </Link>
-      </main>
-    );
-  }
+  if (nothing) return <NothingToPractise />;
 
   return (
     <DrillBody

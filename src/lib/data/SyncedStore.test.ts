@@ -468,6 +468,44 @@ describe('flush', () => {
   });
 });
 
+describe('while the session can’t be renewed', () => {
+  it('queues without sending, spends no attempts, and sends once it can', async () => {
+    const { remote, state } = fakeRemote();
+    let authorised = false;
+    const store = new SyncedStore({
+      remote,
+      local: new LocalStore(),
+      authorised: async () => authorised,
+    });
+    for (let i = 0; i < 6; i += 1) {
+      await store.recordActiveDay(`2026-12-0${i + 1}`);
+      await store.flush();
+    }
+    expect(state.calls).toEqual([]);
+    const waiting = await readQueue(USER);
+    expect(waiting).toHaveLength(6);
+    expect(waiting.every((entry) => entry.attempts === 0)).toBe(true);
+
+    // Nothing announces that the session is good again, so it has to look.
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+      vi.stubGlobal('document', { addEventListener() {}, removeEventListener() {} });
+      store.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(state.calls).toEqual([]);
+      authorised = true;
+      await vi.advanceTimersByTimeAsync(20_000);
+      store.stop();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+    expect(state.activeDays).toHaveLength(6);
+    expect(await queueLength(USER)).toBe(0);
+  });
+});
+
 describe('when the server refuses', () => {
   /**
    * The case the transport/rejection split exists for. A refused write will be

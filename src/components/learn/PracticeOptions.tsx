@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
@@ -70,9 +71,11 @@ function ModeCard({ skill }: { skill: SkillView }) {
 
 /** Entry points into every mode's session, with whatever is due for review. */
 export function PracticeOptions() {
+  const { storeReady, userId } = useAuth();
   const [skills, setSkills] = useState<SkillView[] | null>(null);
 
   useEffect(() => {
+    if (!storeReady) return;
     let cancelled = false;
     void loadAllSkillViews(getDataStore()).then((views) => {
       if (!cancelled) setSkills(views);
@@ -80,7 +83,7 @@ export function PracticeOptions() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [storeReady, userId]);
 
   if (!skills) {
     return <p className="text-muted font-mono text-sm">Loading…</p>;

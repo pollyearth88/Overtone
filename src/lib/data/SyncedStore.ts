@@ -20,7 +20,7 @@
  * through this whole file:
  *
  *   * A transport failure — no network, DNS gone, request aborted — surfaces
- *     from `supabase-js` as a thrown `TypeError` from `fetch`. It means *try
+ *     from `SupabaseStore` as a thrown `TypeError`. It means *try
  *     again later*, so writes queue and reads fall back.
  *   * A rejection — a constraint violation, a policy refusal, a 5xx — arrives
  *     as a `PostgrestError`, which `SupabaseStore` wraps in
@@ -70,6 +70,13 @@ import type { RecordedModeId } from '../modes/types';
  */
 const MAX_ATTEMPTS = 5;
 
+/**
+ * How soon to try again when a flush stops early though the browser says it's
+ * online. No event marks the end of that: bad wifi that recovers, or a session
+ * that takes a moment to renew after coming back.
+ */
+const RETRY_MS = 15_000;
+
 /** True for "could not reach the server", false for "the server said no". */
 function isTransportFailure(cause: unknown): boolean {
   return !(cause instanceof SupabaseStoreError);
@@ -84,6 +91,12 @@ export interface SyncedStoreOptions {
   remote: SupabaseStore;
   /** The offline mirror. Shared with the signed-out app, hence injected. */
   local: LocalStore;
+  /**
+   * Whether requests would go out as this user. False while an expired session
+   * waits for a connection to renew itself: a write sent then would arrive
+   * signed out, be refused, and use up its attempts.
+   */
+  authorised?: () => Promise<boolean>;
 }
 
 /** What the Settings page shows about sync health. */
@@ -101,6 +114,7 @@ export class SyncedStore implements DataStore {
   private readonly remote: SupabaseStore;
   private readonly local: LocalStore;
   private readonly userId: string;
+  private readonly authorised: () => Promise<boolean>;
 
   private flushing = false;
   /** Set when a flush is asked for while one is already running. */
@@ -111,11 +125,13 @@ export class SyncedStore implements DataStore {
 
   private readonly listeners = new Set<(status: SyncStatus) => void>();
   private detachOnline: (() => void) | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor({ remote, local }: SyncedStoreOptions) {
+  constructor({ remote, local, authorised }: SyncedStoreOptions) {
     this.remote = remote;
     this.local = local;
     this.userId = remote.userId;
+    this.authorised = authorised ?? (async () => true);
   }
 
   // -------------------------------------------------------------------------
@@ -153,6 +169,8 @@ export class SyncedStore implements DataStore {
   stop(): void {
     this.detachOnline?.();
     this.detachOnline = null;
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
     this.listeners.clear();
   }
 
@@ -196,7 +214,7 @@ export class SyncedStore implements DataStore {
    * record.
    */
   private async push(operation: QueuedOperation, send: () => Promise<void>): Promise<void> {
-    if (definitelyOffline()) {
+    if (definitelyOffline() || !(await this.authorised())) {
       await this.queue(operation);
       return;
     }
@@ -250,6 +268,10 @@ export class SyncedStore implements DataStore {
         this.pending = 0;
         return;
       }
+      if (!(await this.authorised())) {
+        this.offline = true;
+        return;
+      }
 
       const done: number[] = [];
 
@@ -300,6 +322,12 @@ export class SyncedStore implements DataStore {
       if (this.flushAgain) {
         this.flushAgain = false;
         void this.flush();
+      } else if (this.offline && this.detachOnline !== null && this.retryTimer === null) {
+        // Only while started, so a signed-out store doesn't keep trying.
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          void this.flush();
+        }, RETRY_MS);
       }
     }
   }
@@ -328,7 +356,7 @@ export class SyncedStore implements DataStore {
 
   /** Server first, mirror on a transport failure, rethrow a rejection. */
   private async read<T>(remote: () => Promise<T>, local: () => Promise<T>): Promise<T> {
-    if (definitelyOffline()) return local();
+    if (definitelyOffline() || !(await this.authorised())) return local();
 
     try {
       return await remote();

@@ -70,9 +70,7 @@ type ProfileRow = Rows['profiles']['Row'];
  * could not reach the server". The first is permanent — a constraint violation
  * or a refused policy will be refused identically forever, so queueing it
  * would mean retrying it until the end of time. The second is exactly what the
- * offline queue is for. `supabase-js` surfaces a transport failure as a thrown
- * `TypeError`, not as a `PostgrestError`, which is what makes the two
- * distinguishable at all.
+ * offline queue is for.
  */
 export class SupabaseStoreError extends Error {
   readonly code: string | undefined;
@@ -86,7 +84,15 @@ export class SupabaseStoreError extends Error {
   }
 }
 
+/**
+ * supabase-js doesn't throw when it can't reach the server: it returns an error
+ * like any other, but without a database code. Everything Postgres (`23505`) and
+ * PostgREST (`PGRST116`) say comes with one. So none means nobody who matters answered (no network, or a
+ * gateway's error page), and it's thrown as what `fetch` itself would throw.
+ */
 function fail(operation: string, error: PostgrestError): never {
+  if (!/^([0-9A-Z]{5}|PGRST\w+)$/.test(error.code ?? ''))
+    throw new TypeError(`${operation}: ${error.message}`);
   throw new SupabaseStoreError(operation, error);
 }
 

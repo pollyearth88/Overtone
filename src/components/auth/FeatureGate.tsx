@@ -14,7 +14,7 @@
  * the gates later — finding every entry point, deciding what the blocked state
  * looks like, getting it past review — is the work this avoids.
  *
- * It renders nothing while auth is loading. The plan comes off the profile, so
+ * It shows a placeholder while auth is loading. The plan comes off the profile, so
  * deciding before it arrives would mean either flashing a paywall at a paying
  * user or briefly showing a feature they do not have.
  */
@@ -36,11 +36,15 @@ export interface FeatureGateProps {
 }
 
 export function FeatureGate({ feature, children, fallback }: FeatureGateProps) {
-  const { status, can } = useAuth();
+  const { status, storeReady, can } = useAuth();
 
-  // 'loading' is the only status worth waiting for. 'signedOut' and
-  // 'unconfigured' both resolve to the `free` plan, which in v1 is everything.
-  if (status === 'loading') {
+  // 'signedOut' and 'unconfigured' both resolve to the `free` plan, which in v1 is
+  // everything, so 'loading' is the only status worth waiting for.
+  //
+  // The store matters as much. A drill that starts a moment before the account's
+  // store is in place opens its session in local storage alone, and the server
+  // then refuses every answer in it for having no session.
+  if (status === 'loading' || !storeReady) {
     return (
       <div
         className="border-border bg-surface rounded-card min-h-32 animate-pulse border motion-reduce:animate-none"

@@ -36,8 +36,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
+    // The font variables go on <html> because the theme reads them on :root.
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
+    >
+      <body>
         <ThemeProvider>
           {/*
             AuthProvider wraps the whole app, not just the signed-in parts. It

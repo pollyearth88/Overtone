@@ -1,0 +1,141 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { createAccount, signInAs, sql, uniqueName } from './support/accounts';
+
+/** Service workers need the production build: `next dev` doesn't register one. */
+test.skip(!process.env.CI, 'needs the production build (CI=1)');
+
+/** Until the worker is running this page and has saved the app's screens. */
+async function readyForOffline(page: Page) {
+  // `expect.poll`, because `waitForFunction` takes an async function's promise for a yes.
+  await expect
+    .poll(
+      () =>
+        page
+          .evaluate(async () => {
+            if (navigator.serviceWorker.controller?.state !== 'activated') return 0;
+            const pages = (await caches.keys()).find((name) => name.startsWith('overtone-pages-'));
+            return pages ? (await (await caches.open(pages)).keys()).length : 0;
+          })
+          .catch(() => 0),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(15);
+}
+
+/** Answers a whole session with whatever the first answer is. */
+async function playSession(page: Page, questions: number) {
+  for (let question = 1; question <= questions; question += 1) {
+    await expect(page.getByText(`${question}/${questions}`, { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.locator('.grid button:not([disabled])').first().click();
+    const verdict = page.getByRole('status').filter({ hasText: /Correct|Not quite/ });
+    await expect(verdict).toBeVisible();
+    if (/Not quite/.test((await verdict.textContent()) ?? '')) {
+      await page.getByRole('button', { name: /^Next/ }).click();
+    }
+  }
+}
+
+test('practice works offline at the level asked for, and unsaved pages say why', async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
+  // One question online, so the sounds and code a drill needs have been used once.
+  await page.goto('/drill/intervals?level=1');
+  await page.locator('.grid button:not([disabled])').first().click({ timeout: 30_000 });
+  await readyForOffline(page);
+
+  await context.setOffline(true);
+  await page.goto('/drill/intervals?level=3');
+  await expect(page.getByRole('button', { name: 'Replay the interval' })).toBeVisible({
+    timeout: 30_000,
+  });
+  // Level 3's answers, not those of the level that was open when it was saved.
+  await expect(page.getByRole('button', { name: /Tritone|Minor 2nd/ }).first()).toBeVisible();
+  await page.locator('.grid button:not([disabled])').first().click();
+  await expect(page.getByRole('status').filter({ hasText: /Correct|Not quite/ })).toBeVisible();
+
+  await page.goto('/learn');
+  await expect(page.getByRole('heading', { name: 'Learn' })).toBeVisible();
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'You’re offline' })).toBeVisible();
+});
+
+test('nothing private is ever saved', async ({ page, context, baseURL }) => {
+  await signInAs(context, await createAccount(uniqueName('cache')), baseURL!);
+  await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
+  await page.goto('/');
+  await readyForOffline(page);
+  for (const path of ['/play', '/settings', '/daily']) await page.goto(path);
+  const saved = await page.evaluate(async () => {
+    const urls: string[] = [];
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) urls.push(request.url);
+    }
+    return urls;
+  });
+  expect(saved.length).toBeGreaterThan(20);
+  expect(saved.filter((url) => !url.startsWith(`${baseURL}/`))).toEqual([]);
+  expect(saved.filter((url) => /\/(api|auth|dev)(\/|$)/.test(new URL(url).pathname))).toEqual([]);
+});
+
+test('signed-in practice done offline, after the session has expired, reaches the account', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const session = await createAccount(uniqueName('train'));
+  await signInAs(context, session, baseURL!);
+  await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
+  await page.goto('/drill/chords?level=1');
+  await page.locator('.grid button:not([disabled])').first().click({ timeout: 30_000 });
+  await readyForOffline(page);
+  await page.goto('/settings');
+  const count = async () =>
+    Number(
+      (
+        await sql<{ n: number }>(
+          'select count(*)::int as n from public.answers where user_id = $1',
+          [session.user.id],
+        )
+      )[0]!.n,
+    );
+  await expect.poll(count).toBeGreaterThan(0);
+  const before = await count();
+
+  // An hour later, on a train: the token is stale and can't be renewed.
+  await signInAs(context, { ...session, expires_at: 1000 } as typeof session, baseURL!);
+  await context.setOffline(true);
+  await page.goto('/drill/chords?level=1');
+  await playSession(page, 20);
+  await expect(page.getByRole('heading', { name: 'Session complete' })).toBeVisible();
+  expect(await count()).toBe(before);
+
+  await context.setOffline(false);
+  await expect.poll(count, { timeout: 30_000 }).toBe(before + 20);
+  const days = await sql('select day from public.active_days where user_id = $1', [
+    session.user.id,
+  ]);
+  expect(days).toHaveLength(1);
+});
+
+test('a new version is offered, but not during a drill', async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
+  await page.goto('/practice');
+  await readyForOffline(page);
+  await expect(page.getByText('A new version is ready.')).toHaveCount(0);
+
+  // What a deploy does: the same worker under a new build's address.
+  await page.evaluate(() => navigator.serviceWorker.register('/sw.js?v=next', { scope: '/' }));
+  await expect(page.getByText('A new version is ready.')).toBeVisible({ timeout: 30_000 });
+  await context.setOffline(false);
+  await page.getByRole('link', { name: 'Practise Chords, 20 questions' }).click();
+  await expect(page.getByRole('button', { name: 'Replay the chord' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText('A new version is ready.')).toHaveCount(0);
+});

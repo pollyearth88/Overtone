@@ -31,12 +31,14 @@
  * version would have got wrong.
  */
 
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { getLocalStore, setDataStore } from '@/lib/data/activeStore';
 import { collectLocal, hasOfferedMerge, isSnapshotEmpty, markMergeOffered } from '@/lib/data/merge';
 import { SupabaseStore } from '@/lib/data/SupabaseStore';
 import { SyncedStore, type SyncStatus } from '@/lib/data/SyncedStore';
+import { forgetUser, lastUser, rememberUser, type LastUser } from '@/lib/auth/lastUser';
 import { toProfile, type Profile } from '@/lib/auth/types';
 import { can, type Feature } from '@/lib/entitlements';
 import { setSettingsRemoteSink, useSettingsStore } from '@/lib/settings/store';
@@ -90,6 +92,9 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Between tries at reading the profile, while signed in without one. */
+const PROFILE_RETRY_MS = 10_000;
+
 const IDLE_SYNC: SyncStatus = {
   pending: 0,
   flushing: false,
@@ -135,14 +140,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    let cancelled = false;
+    const adopt = (user: LastUser | null) => {
+      setUserId(user?.id ?? null);
+      setEmail(user?.email ?? null);
+      setStatus(user ? 'signedIn' : 'signedOut');
+    };
+
+    // Renewing a stale session offline takes Supabase half a minute to give up on,
+    // and nothing opens until somebody is or isn't signed in.
+    const early = setTimeout(() => {
+      const known = lastUser();
+      if (known && !navigator.onLine) adopt(known);
+    }, 0);
+
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // Record only. See the header note about the internal lock.
-      setUserId(session?.user.id ?? null);
-      setEmail(session?.user.email ?? null);
-      setStatus(session ? 'signedIn' : 'signedOut');
+      if (session) {
+        const user = { id: session.user.id, email: session.user.email ?? null };
+        rememberUser(user);
+        adopt(user);
+        return;
+      }
+      const known = lastUser();
+      if (event !== 'INITIAL_SESSION' || known === null) {
+        // `INITIAL_SESSION` alone can mean "couldn't renew it just now".
+        if (event === 'SIGNED_OUT') forgetUser();
+        adopt(null);
+        return;
+      }
+      // Ask why there's no session, once this callback has let go of the lock.
+      setTimeout(() => {
+        void supabase.auth.getSession().then(({ data: { session: found }, error }) => {
+          if (cancelled || found) return;
+          const unreachable = error !== null && isAuthRetryableFetchError(error);
+          if (!unreachable) forgetUser();
+          adopt(unreachable ? known : null);
+        });
+      }, 0);
     });
 
-    return () => data.subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      clearTimeout(early);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   // --- everything that follows from having a user ---
@@ -157,10 +199,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return;
 
     let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
 
     const remote = new SupabaseStore({ client: supabase, userId });
     const local = getLocalStore();
-    const synced = new SyncedStore({ remote, local });
+    const synced = new SyncedStore({
+      remote,
+      local,
+      authorised: async () => (await supabase.auth.getSession()).data.session !== null,
+    });
 
     /** Update this user's state, ignoring the write if they are gone. */
     const patch = (changes: Partial<UserState>) => {
@@ -184,17 +231,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Seeds this user's slot. In a callback, not the effect body — see the
       // header note about the lint rule.
       if (cancelled) return;
-      setUserState({
-        userId,
-        profile: null,
-        sync: synced.status(),
-        store: synced,
-        mergeAvailable: false,
-        mergeState: 'idle',
-        mergeError: null,
-      });
+      // A second try keeps what the first one set up.
+      setUserState((existing) =>
+        existing?.userId === userId && existing.store === synced
+          ? existing
+          : {
+              userId,
+              profile: null,
+              sync: synced.status(),
+              store: synced,
+              mergeAvailable: false,
+              mergeState: 'idle',
+              mergeError: null,
+            },
+      );
 
-      synced.start();
+      if (retry === null) synced.start();
 
       try {
         const row = await remote.getProfileRow();
@@ -216,9 +268,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (!isSnapshotEmpty(snapshot)) patch({ mergeAvailable: true });
         }
       } catch {
-        // A failed profile read must not block the app. The store is already
-        // installed, answers are already being recorded, and `refreshProfile`
-        // is available to try again.
+        // A failed profile read must not block the app: the store is already
+        // installed and answers are already being recorded. But everything social
+        // waits for the username in it, so keep trying.
+        if (!cancelled) retry = setTimeout(() => void load(), PROFILE_RETRY_MS);
       }
     };
 
@@ -226,6 +279,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       cancelled = true;
+      if (retry !== null) clearTimeout(retry);
       unsubscribe();
       synced.stop();
       setDataStore(null);

@@ -39,7 +39,9 @@ export function UsernameGate() {
 
     // `next` so the user lands back where they were. `replace`, not `push`, so
     // the back button does not return them to a page the gate will bounce again.
-    router.replace(`/auth/username?next=${encodeURIComponent(pathname)}`);
+    // With the query, which is where a new challenge keeps its mode and level.
+    const here = pathname + window.location.search;
+    router.replace(`/auth/username?next=${encodeURIComponent(here)}`);
   }, [needsUsername, pathname, router]);
 
   return null;

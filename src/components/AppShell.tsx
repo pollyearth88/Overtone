@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { MergePrompt } from '@/components/auth/MergePrompt';
 import { UsernameGate } from '@/components/auth/UsernameGate';
+import { AppUpdate } from '@/components/offline/AppUpdate';
 import { TabBar } from '@/components/ui/TabBar';
 
 /**
@@ -20,6 +21,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <MergePrompt />
         {children}
       </div>
+      <AppUpdate />
       <TabBar />
     </div>
   );
