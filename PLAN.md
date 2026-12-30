@@ -18,15 +18,18 @@ music logic and persistence can each change without a rewrite.
 
 ## Current phase
 
+**Phase 6 — Placement test, daily challenge and streaks: code complete.** What is
+left is setup on the hosted project and Vercel (`TODO.md` → "Phase 6"). Next is
+**Phase 7 — async challenges, friends, leaderboards** (`docs/SPEC.md` → "Prompt 7").
+
+### Before that
+
 **Phase 5 — Other modes + instruments: complete.** All five ear-training
 modes run through one drill: intervals, chords, progressions and melodic
 dictation joined scale degrees as `ModeDefinition`s in a registry, and the
 drill, Learn, Home, Practice and mixed review all read that registry. The
 Chord Flashcards piano became a playable input with label modes, a fretboard
 was added, and scale degrees and dictation can be answered on either.
-
-Next up is **Phase 6 — placement test, daily challenge and streaks**
-(`docs/SPEC.md` → "Prompt 6").
 
 ## Decisions made in Phase 1
 
@@ -208,6 +211,26 @@ Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
   have started none, so the button is never a dead end. It leans on due items
   at 0.9 rather than practice's 0.6 — bringing them back is its whole job.
 
+## Decisions made in Phase 6
+
+- **Scoring runs in a Next.js route, not an Edge Function.** The spec names Edge
+  Functions, but grading means regenerating the questions, and a route imports the
+  same generators the drill uses. An Edge Function would need a second copy.
+- **The first request can create the day's challenge.** `ensure_daily_challenge()`
+  takes no arguments, so it is safe to expose, and a missed job costs nothing.
+- **The seed has a random part.** "Seeded from the date" alone would let anyone
+  with the code work out every future challenge. On the day itself the browser has
+  to know the seed to play the sounds, so a determined cheat can still find the
+  answers. What the server guarantees is that a score matches its answers.
+- **Speed pays only on fully right questions**, 70/30 with accuracy, so guessing
+  fast never beats listening.
+- **Streaks come from a set of days** rather than the spec's stored counters.
+- **Only practice sessions and the daily count toward a streak**, as asked. Level
+  tests, placement and flashcards don't.
+- **Placement asks 3 progressions and 3 melodies, not 5**, to stay near three
+  minutes, and has a "Not sure" button so guesses don't inflate the result.
+- **Reminders need an account**, because the server has to know where to send them.
+
 ## Open questions
 
 - The dark palette is the spec's untested proposal. Now that it runs, does it
@@ -240,9 +263,6 @@ Added on request between Phase 4 and Phase 5; not part of the spec's roadmap.
   needs its own input (tap the rhythm) — probably a v2 idea.
 - Black piano keys are ~32px wide on a phone (they are >100px tall). Every
   other target is ≥44px; worth checking on a real phone whether they feel small.
-- Progression and dictation sessions are 20 questions like every mode, which
-  is 80–100 scored parts. That may be long; the spec's "about five minutes"
-  probably wants fewer questions for these two.
 
 Resolved in Phase 2: the sample-set licence review (all CC BY 3.0 via
 tonejs-instruments — see `docs/CREDITS.md`, which also records why Salamander

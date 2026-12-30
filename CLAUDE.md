@@ -62,7 +62,8 @@ real phone.
 
 ```
 src/
-  app/            routes: learn (?mode=), practice, drill/[mode] (one route for
+  app/            routes: welcome, placement, daily, api/daily/submit,
+                  api/cron/reminders, learn (?mode=), practice, drill/[mode] (one route for
                   every mode), drill/mixed, listen/scale-degrees, chord-flashcards,
                   play, stats, settings, challenge/[id], auth
   components/     ui/ (design-system pieces), drill/ (Drill + DrillBody for every
@@ -79,7 +80,15 @@ src/
                   Home/Practice numbers), instrumentLabels.ts, degreeShortcuts.ts,
                   choiceShortcuts.ts; chordFlashcards.ts (deck, no Generator)
   lib/rng.ts      seeded RNG (mulberry32) — generators never touch Math.random
-  lib/learning/   adaptive.ts, leitner.ts, mastery.ts, progress.ts (composes them)
+  lib/learning/   adaptive.ts, leitner.ts, mastery.ts, progress.ts (composes them),
+                  placement.ts
+  lib/daily/      challenge.ts (day → questions), score.ts + timing.ts (shared by the
+                  screen and the server), attempt.ts (resume), client.ts
+  lib/streaks/    streak.ts — a pure function of the days practised
+  lib/push/       reminders in the browser; endpoint.ts is the allowed push services
+  lib/server/     server-only: admin.ts (service role), dailySubmit.ts, reminders.ts
+  lib/testing/    postgres.ts — every migration in an in-process Postgres (PGlite)
+  lib/onboarding/ whether to show the first-launch welcome
   lib/session/    drillStore.ts, flashcardStore.ts — live Zustand sessions
   lib/data/       DataStore interface; LocalStore (IndexedDB), SupabaseStore,
                   SyncedStore (mirror + offline queue), SyncQueue, merge.ts,
@@ -90,7 +99,7 @@ src/
   lib/settings/   types.ts + store.ts — the four drill preferences
   lib/entitlements.ts  can(user, feature)
   lib/midi/       Web MIDI input
-  lib/mock/       Phase-1 placeholder data — delete as real data lands
+  lib/mock/       only the friend challenge is left; Phase 7 deletes it
   proxy.ts        session refresh on every request (Next 16's middleware)
   components/auth/     AuthProvider, SignInForm, UsernamePicker, UsernameGate,
                        MergePrompt, FeatureGate
@@ -159,8 +168,6 @@ labels, levels, timers, scores, chips. Shape: `rounded-card` 20px,
   `useIsHydrated()` (`src/lib/hooks/`), which wraps `useSyncExternalStore`.
 - `pnpm` build scripts are gated. Approving one writes to `allowBuilds` in
   `pnpm-workspace.yaml` (pnpm 12 moved these settings out of `package.json`).
-- The home page is `force-dynamic` so the time-of-day greeting isn't baked in at
-  build time. Phase 6 replaces it with the user's own time zone.
 - The tab bar has **five** tabs: the spec's four (Learn, Practice, Play, Stats)
   plus **Flashcards** (`/chord-flashcards`), added on request on 2026-11-29. Its
   visible label is shortened to fit; the accessible name is "Chord Flashcards".
@@ -327,6 +334,35 @@ authenticated, service_role`, so a new function arrives with four grants.
   already running", with its PID). Playwright reuses an existing server on
   :3100, so start that one if its own `webServer` keeps hitting the notice.
 
+### Phase 6 gotchas
+
+- **The daily set is a function of the seed and the generator code.** Changing a
+  generator, a ladder or `DAILY_INSTRUMENTS` and deploying mid-day changes that
+  day's questions for anyone who hasn't finished. Nothing user-specific may
+  reach `dailyQuestions()`.
+- **The daily rotation exists twice**, in `daily_challenge_spec()` (SQL) and
+  `dailySpec()` (TS, used only with no Supabase project). A test compares a year
+  of both. Change them together.
+- **Daily response times start when the question sounds**, not when it stops as
+  in practice. `minimumResponseMs()` is the floor: the drill won't take an answer
+  before it and the server rejects one that claims to.
+- **Daily and placement never touch levels, the adaptive window or Leitner**
+  (`movesProgress` in `drillStore.ts`). They save a session row and no `answers`.
+- **`startWith` is the door for any session that isn't one mode's practice or
+  test**: mixed review, daily, placement. `nextQuestion` chooses questions as it
+  goes; `resume` picks up an interrupted attempt.
+- **Streaks are computed, never stored.** `active_days` merges by union, so
+  offline and second devices can't overwrite each other. The `streaks` table is
+  unused. Days are local `YYYY-MM-DD` strings; only `localDay()` touches a clock.
+- **Read the store only once `useAuth().storeReady`.** Before that a component on
+  a signed-in page reads the local mirror and never looks again.
+- **A new Supabase table is granted to `anon` by default privileges.** Revoke, as
+  well as adding policies.
+- **`pnpm test` runs the pgTAP file** through a stand-in for the few pgTAP
+  functions it uses. If you use another one, add it to `lib/testing/postgres.ts`.
+- `public/sw.js` has no `fetch` handler on purpose. Phase 8 replaces it.
+- Session length is per mode: `sessionLength` in the registry.
+
 ## Phase status
 
 - [x] **Phase 1 — Foundation.** Scaffold, design tokens, base UI, app shell, Home
@@ -355,8 +391,9 @@ authenticated, service_role`, so a new function arrives with four grants.
       was added; scale degrees and dictation can be answered on either. Dark-mode
       piano fixed with `key-*` tokens; shortcut hints hidden on touch. Mixed
       review across every started mode. Learn, Home and Practice cover all five.
-- [ ] **Phase 6 — Placement test, daily challenge, streaks.** Onboarding, adaptive
-      placement, server-scored daily challenge, streaks with freezes, reminders.
+- [x] **Phase 6 — Placement test, daily challenge, streaks.** Onboarding, adaptive
+      placement, server-scored daily challenge, streaks with freezes, push
+      reminders. Code complete; see `TODO.md` for the hosted setup it needs.
 - [ ] **Phase 7 — Async challenges, friends, leaderboards.** Share links, friends,
       leaderboard views, privacy controls.
 - [ ] **Phase 8 — Stats, MIDI, PWA polish, launch.** Charts, Web MIDI, service

@@ -156,9 +156,8 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
       the starter carries forward, but per-level storage would be more honest.
       The column is `jsonb` holding a bare number, chosen precisely so that
       change needs no migration.
-- [ ] Streak, daily challenge and friend-challenge rows on Home are still mock
-      (`src/lib/mock/home.ts`) — Phases 6 and 7. The `streaks`,
-      `daily_challenges` and `daily_results` tables now exist and are empty.
+- [ ] The friend-challenge row on Home is still mock (`src/lib/mock/home.ts`) —
+      Phase 7. The streak and daily challenge are real since Phase 6.
 - [ ] `levelProgress` caps at 70% until the level test is passed. Worth a look
       once there is real usage: it may read as "stuck" to someone who has
       unlocked every choice.
@@ -380,10 +379,40 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
       and dictation's beat (0.62 s) were set by reasoning.
 - [ ] Listen mode only exists for scale degrees.
 - [ ] Rhythm is heard, not graded, on dictation's rhythm rung.
-- [ ] Progressions and dictation use 20 questions like every mode (80–100
-      scored parts) — probably too long for "about five minutes".
+- [x] Progressions and dictation use 20 questions like every mode (80–100
+      scored parts) — probably too long for "about five minutes". — 12 and 15
+      since Phase 6, with 10-question level tests.
 - [ ] Black piano keys are ~32px wide on a phone; check on a real device.
 - [ ] Playwright still is not in CI (the `next` security-notice exit).
+
+## Phase 6 — Placement test, daily challenge, streaks (code done)
+
+- [x] Progressions and dictation shortened to about five minutes
+- [x] Onboarding: three screens, skipped for anyone with progress
+- [x] Placement test: 21 adaptive questions, levels can be changed, never lowers one
+- [x] Daily challenge: created on demand, graded on the server, one attempt
+- [x] Streaks from `active_days`, one automatic freeze a week
+- [x] Home and Play on real data; daily and streak mocks removed
+- [x] Opt-in push reminders, manifest, icons, notification-only service worker
+- [x] RLS tests extended, and now run by `pnpm test` in an in-process Postgres
+
+### Setup still needed
+
+- [ ] Apply the four `20261230…` migrations to the hosted project
+- [ ] Set `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
+      and `VAPID_PRIVATE_KEY` in Vercel
+- [ ] Add the two Vault secrets for reminders (`supabase/README.md` → "Scheduled jobs")
+- [ ] Run `pnpm db:types` afterwards; the types were edited by hand to match
+- [ ] Upgrade Next.js: 16.4.0 has a known security vulnerability
+
+### Carried into Phase 7
+
+- [ ] Not tested end to end: posting a score from a signed-in account, and a real
+      push arriving on a phone. Both need the setup above.
+- [ ] Leaderboards read `daily_results`; expose username, score and rank only.
+- [ ] The scoring curve (full speed bonus to 1 s, none after 8 s) and the placement
+      staircase are reasoned, not tuned on real players.
+- [ ] `streaks` is unused and could be dropped.
 
 ## Carried over / nice to have
 
@@ -394,4 +423,4 @@ Phase status lives in `CLAUDE.md`. This is the task-level view.
       Ubuntu 26 on 19 Oct 2026. Both are warnings, not failures.
 - [ ] Tune the dark palette once it has been looked at properly
 - [ ] Visual diff of the Home screen against the actual A3 mockup
-- [ ] Favicon and PWA icons (full manifest lands in Phase 8)
+- [x] Favicon and PWA icons — done in Phase 6

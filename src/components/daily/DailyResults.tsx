@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -54,6 +54,11 @@ export function DailyResults({
   const [standing, setStanding] = useState(initial);
   const [posting, setPosting] = useState<Posting>('idle');
   const [shared, setShared] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Announces the change of screen, and undoes the drill's scroll position.
+  useEffect(() => heading.current?.focus(), []);
 
   const local = useMemo(() => localScore(challenge, attempt), [challenge, attempt]);
   const postable = attempt !== null && local !== null && !attempt.posted && canPostScores();
@@ -110,7 +115,13 @@ export function DailyResults({
         <p className="text-muted font-mono text-xs tracking-wide uppercase">
           Daily challenge · {getMode(challenge.mode).name}
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Done for today</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="mt-1 text-2xl font-semibold tracking-tight outline-none"
+        >
+          Done for today
+        </h1>
       </header>
 
       {shown ? (
@@ -129,7 +140,12 @@ export function DailyResults({
             </p>
           ) : null}
         </Card>
-      ) : null}
+      ) : (
+        <p className="text-muted text-sm">
+          You’ve played today, but this attempt can’t be scored. The app was probably updated while
+          you were playing. Your streak still counts.
+        </p>
+      )}
 
       {shown ? (
         <div className="flex flex-wrap gap-2">
@@ -147,11 +163,11 @@ export function DailyResults({
       ) : null}
 
       {marks.length > 0 ? (
-        <ol className="flex flex-wrap gap-1.5" aria-label="How each question went">
+        <ol className="grid grid-cols-10 gap-1" aria-label="How each question went">
           {marks.map((mark, index) => (
             <li
               key={index}
-              className={`flex size-8 items-center justify-center rounded-full ${
+              className={`flex aspect-square items-center justify-center rounded-full ${
                 mark === 1 ? 'bg-success-tint text-success' : 'bg-danger-tint text-danger'
               }`}
             >

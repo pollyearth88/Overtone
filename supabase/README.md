@@ -33,6 +33,10 @@ nothing to install globally.
 | `20261014035430_drop_level_within_unlocked_check.sql` | Removes a CHECK that was wrong                                                                      |
 | `20261130051852_chord_flashcards_mode.sql`            | Adds `chord-flashcards` to `mode_id` (alone: a new enum value can't be used in its own transaction) |
 | `20261130051854_chord_flashcards_practice_only.sql`   | Keeps the self-graded mode off daily challenges, friend challenges and non-practice sessions        |
+| `20261230000100_daily_challenge_server.sql`           | `ensure_daily_challenge`, `daily_standing`; only the server writes `daily_results`                  |
+| `20261230000200_active_days.sql`                      | The days a user practised, which streaks are computed from                                          |
+| `20261230000300_push_reminders.sql`                   | Push subscriptions, `save_push_subscription`, `claim_due_reminders`                                 |
+| `20261230000400_schedules.sql`                        | `pg_cron` jobs: daily challenge at 00:00 UTC, reminders hourly                                      |
 
 Filenames carry the version the hosted project recorded when each was applied
 (they were applied through the Supabase connector, which stamps the apply time),
@@ -59,12 +63,12 @@ authenticated`, then grant back only what is needed.**
 
 ## Row-level security
 
-Enabled on all eleven tables. The rule is _own rows only_, with two deliberate
+Enabled on all thirteen tables. The rule is _own rows only_, with two deliberate
 exceptions:
 
 - **`daily_challenges`** is world-readable — the same shared question set for
   everyone, and signed-out visitors may play it. It has no write policy at all;
-  rows come from the Phase 6 Edge Function using the service-role key.
+  rows come only from `ensure_daily_challenge()`, which takes no arguments.
 - **`challenges`** is readable by its participants through RLS, and by anyone
   holding the link through `challenge_by_id(uuid)`. "Readable by anyone with the
   id" cannot be an RLS policy — a policy sees the row, not how the caller came
@@ -77,9 +81,15 @@ way to be rewritten even by its owner. An answer is a record of something that
 happened; the weakest-items analysis and any future server-side scoring would be
 worthless if it could be edited.
 
+`daily_results` has no client write policy or grant at all. `/api/daily/submit`
+grades an attempt and inserts it with the service-role key.
+
 ### Two proofs it works
 
 Both test the same thing from different angles, and both are worth keeping.
+`pnpm test` also runs the first one, in an in-process Postgres (PGlite) with
+every migration applied, so it needs neither Docker nor the hosted project. See
+`src/lib/testing/postgres.ts`.
 
 **`supabase/tests/rls_isolation_test.sql`** — pgTAP, run with `pnpm db:test`
 against the local stack. Checks the policies from inside Postgres with
@@ -101,22 +111,28 @@ admin operation. Put it in `.env.supabase.local` (gitignored), never in
 SUPABASE_SERVICE_ROLE_KEY=eyJ...
 ```
 
-Keeping it in a separate file is the point: the file Next.js loads cannot
-contain it, so nothing under `src/` can reach it even by accident.
+Since Phase 6 the app's server needs the same key to post daily scores. For
+that it goes in `.env.local` locally and in Vercel's environment variables in
+production. It must never get a `NEXT_PUBLIC_` prefix. Only
+`src/lib/server/admin.ts` reads it; that file is `server-only`, and a test fails
+if any secret is read outside `src/lib/server` and `src/app/api`.
 
-### Two advisor warnings that stay
+### Advisor warnings that stay
 
-`supabase db lint` reports `username_available(text)` and
-`challenge_by_id(uuid)` under lint 0028, "Public Can Execute SECURITY DEFINER
-Function". Both are intentional:
+`supabase db lint` reports `username_available(text)`, `challenge_by_id(uuid)` and
+`ensure_daily_challenge()` under lint 0028, "Public Can Execute SECURITY DEFINER
+Function". All are intentional:
 
 - `username_available` is called by the username picker on a session that has
   only just been created, and by Phase 7's friend lookup. It returns one boolean
   about a string the caller already typed.
 - `challenge_by_id` is the share-link read. A signed-out visitor opening a
   challenge URL is the entire feature.
+- `ensure_daily_challenge` lets the first visitor of a day, signed in or not,
+  create that day's row if the scheduled job didn't. It takes no arguments and
+  changes nothing after the first call.
 
-Both are `SECURITY DEFINER` precisely so they can answer without the caller
+The first two are `SECURITY DEFINER` precisely so they can answer without the caller
 being able to read the underlying tables, and both are exact-match lookups, so
 neither can enumerate anything.
 
@@ -182,6 +198,28 @@ always uses it.
 `profiles.display_name`, so a Google user arrives with a display name and still
 picks their own username.
 
+## Scheduled jobs
+
+The schedules migration creates both `pg_cron` jobs. The daily challenge needs
+nothing else. Reminders have to call the app, so they do nothing until these two
+Vault secrets exist. Run once in the SQL editor:
+
+```sql
+select vault.create_secret('https://<your-domain>', 'overtone_app_url');
+select vault.create_secret('<same value as CRON_SECRET in Vercel>', 'overtone_cron_secret');
+```
+
+To see what the jobs did:
+
+```sql
+select jobname, status, return_message, start_time
+from cron.job_run_details d join cron.job j using (jobid)
+order by start_time desc limit 20;
+
+-- What the app answered to each reminder call:
+select status_code, content, created from net._http_response order by created desc limit 20;
+```
+
 ## Things the schema assumes
 
 - **Client-generated ids.** `sessions.id` and `answers.id` are supplied by the
@@ -191,8 +229,10 @@ picks their own username.
 - **`skill_progress.unlocked_choices` is `jsonb` holding a bare number.** The
   spec specifies json, and `TODO.md` wants it to become per-level (`{"6": 3}`),
   so the json type means that change needs no migration.
-- **`sessions.score` is null until Phase 6**, which computes it server-side from
-  the stored answers. A score sent by a client is never trusted.
+- **`sessions.score` is always null for now.** A restrictive policy stops clients
+  setting it. Daily scores live in `daily_results`; Phase 7 decides whether
+  challenges use this column.
+- **`streaks` is unused.** Streaks are computed from `active_days`.
 - **`profiles.username` starts null.** The trigger cannot know what name the
   user wants, and deriving one from their email would publish the local part of
   their address as a public username. `claim_username()` is the only thing that

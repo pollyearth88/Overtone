@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -23,6 +23,11 @@ export function PlacementResults({
   const [current, setCurrent] = useState<Current | null>(null);
   const [chosen, setChosen] = useState<Partial<Record<ModeId, number>>>({});
   const [state, setState] = useState<'idle' | 'saving' | 'error'>('idle');
+
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Announces the change of screen, and undoes the drill's scroll position.
+  useEffect(() => heading.current?.focus(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,7 +66,13 @@ export function PlacementResults({
   return (
     <main id="main" className="flex flex-col gap-4 pt-4">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Your starting levels</h1>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-2xl font-semibold tracking-tight outline-none"
+        >
+          Your starting levels
+        </h1>
         <p className="text-muted mt-1 text-sm">
           Change any that look wrong. You can open other levels from Learn at any time.
         </p>
