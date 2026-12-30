@@ -94,6 +94,11 @@ values
   (:'alice', 3, 7, (now() at time zone 'utc')::date),
   (:'bob', 11, 11, (now() at time zone 'utc')::date);
 
+insert into public.push_subscriptions (endpoint, user_id, p256dh, auth, time_zone, remind_hour)
+values
+  ('https://push.test/alice', :'alice', 'k', 'a', 'UTC', 9),
+  ('https://push.test/bob', :'bob', 'k', 'a', 'UTC', 9);
+
 insert into public.active_days (user_id, day)
 values
   (:'alice', (now() at time zone 'utc')::date),
@@ -146,11 +151,12 @@ select is(
       and c.relname in (
         'profiles', 'skill_progress', 'sessions', 'answers', 'item_stats',
         'streaks', 'daily_challenges', 'daily_results', 'challenges',
-        'challenge_results', 'friendships', 'active_days'
+        'challenge_results', 'friendships', 'active_days',
+        'push_subscriptions'
       )
       and c.relrowsecurity
   ),
-  12,
+  13,
   'row-level security is enabled on every table'
 );
 
@@ -197,6 +203,7 @@ insert into _probe (label, n) values
   ('progress_of_bob',     (select count(*) from public.skill_progress where user_id = '22222222-2222-2222-2222-222222222222')),
   ('item_stats_of_bob',   (select count(*) from public.item_stats where user_id = '22222222-2222-2222-2222-222222222222')),
   ('streaks_of_bob',      (select count(*) from public.streaks where user_id = '22222222-2222-2222-2222-222222222222')),
+  ('push_visible',        (select count(*) from public.push_subscriptions)),
   ('active_days_visible', (select count(*) from public.active_days)),
   ('active_days_of_bob',  (select count(*) from public.active_days where user_id = '22222222-2222-2222-2222-222222222222')),
   ('daily_res_of_bob',    (select count(*) from public.daily_results where user_id = '22222222-2222-2222-2222-222222222222')),
@@ -368,6 +375,29 @@ with removed as (
 )
 insert into _probe (label, n) select 'delete_bobs_active_days', count(*) from removed;
 
+do $$
+begin
+  insert into public.push_subscriptions
+    (endpoint, user_id, p256dh, auth, time_zone, remind_hour)
+  values ('https://push.test/x', '11111111-1111-1111-1111-111111111111', 'k', 'a', 'UTC', 9);
+  insert into _probe (label, err) values ('push_direct_insert', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('push_direct_insert', sqlstate);
+end $$;
+
+do $$
+begin
+  perform public.claim_due_reminders();
+  insert into _probe (label, err) values ('push_claim', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('push_claim', sqlstate);
+end $$;
+
+with removed as (
+  delete from public.push_subscriptions where endpoint = 'https://push.test/bob' returning 1
+)
+insert into _probe (label, n) select 'push_delete_bobs', count(*) from removed;
+
 -- Alice scored 820 to Bob's 910, so she is second of two, and learns nothing else.
 insert into _probe (label, n)
   select 'standing_rank', rank from public.daily_standing((now() at time zone 'utc')::date)
@@ -499,6 +529,11 @@ select is(_n('progress_of_bob'), 0::bigint, 'Alice cannot read Bob''s skill prog
 select is(_n('item_stats_of_bob'), 0::bigint, 'Alice cannot read Bob''s review state');
 select is(_n('streaks_of_bob'), 0::bigint, 'Alice cannot read Bob''s streak');
 select is(_n('daily_res_of_bob'), 0::bigint, 'Alice cannot read Bob''s daily result');
+select is(_n('push_visible'), 1::bigint, 'Alice sees only her own push subscription');
+select is(_e('push_direct_insert'), '42501',
+  'push subscriptions are written only through save_push_subscription');
+select is(_e('push_claim'), '42501', 'a user cannot collect everyone''s push keys');
+select is(_n('push_delete_bobs'), 0::bigint, 'Alice cannot turn off Bob''s reminders');
 select is(_n('active_days_visible'), 1::bigint, 'Alice sees only her own active day');
 select is(_n('active_days_of_bob'), 0::bigint, 'Alice cannot read Bob''s active days');
 select is(_e('active_day_as_bob'), '42501', 'Alice cannot add a day to Bob''s streak');
@@ -605,6 +640,8 @@ select is((select count(*)::int from public.sessions where user_id = :'alice'), 
   'and the sessions cascade');
 select is((select count(*)::int from public.item_stats where user_id = :'alice'), 0,
   'and the review state cascades');
+select is((select count(*)::int from public.push_subscriptions where user_id = :'alice'), 0,
+  'and the push subscriptions cascade');
 select is((select count(*)::int from public.active_days where user_id = :'alice'), 0,
   'and the active days cascade');
 select is((select count(*)::int from public.daily_results where user_id = :'alice'), 0,

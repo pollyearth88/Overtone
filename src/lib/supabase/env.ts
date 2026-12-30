@@ -10,8 +10,8 @@
  *
  * Both values are public: they are compiled into the client bundle, and what
  * protects the data is row-level security, not the secrecy of the anon key.
- * The service-role key is a different thing entirely and appears nowhere under
- * `src/` — only `scripts/check-rls.mjs` reads it, from a separate file.
+ * The service-role key is a different thing entirely: only `lib/server/admin.ts`
+ * reads it, and that file cannot be imported from client code.
  */
 
 /**

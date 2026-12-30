@@ -89,3 +89,75 @@ describe('the daily challenge', () => {
     }
   });
 });
+
+describe('reminders', () => {
+  const CAROL = '33333333-3333-3333-3333-333333333333';
+  const DAVE = '44444444-4444-4444-4444-444444444444';
+  const save = (id: string, endpoint: string, zone: string, hour: number) =>
+    asUser(db, { role: 'authenticated', id }, () =>
+      db.query('select public.save_push_subscription($1, $2, $3, $4, $5)', [
+        endpoint,
+        'key',
+        'auth',
+        zone,
+        hour,
+      ]),
+    );
+  const claim = async () => {
+    const { rows } = await asUser(db, { role: 'service_role' }, () =>
+      db.query<{ endpoint: string }>('select endpoint from public.claim_due_reminders()'),
+    );
+    return rows.map((row) => row.endpoint).sort();
+  };
+  /** A zone where it is now `hour`, so the test doesn't depend on when it runs. */
+  const zoneWhere = (hour: number) => {
+    const offset = ((hour - new Date().getUTCHours() + 36) % 24) - 12;
+    // Etc/GMT names are backwards: GMT-3 is three hours ahead of UTC.
+    return offset === 0 ? 'Etc/GMT' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+  };
+
+  beforeAll(async () => {
+    await createTestUser(db, CAROL);
+    await createTestUser(db, DAVE);
+  });
+
+  it('go out once, at the local hour, to people who have not practised', async () => {
+    await save(CAROL, 'https://push.test/due', zoneWhere(18), 18);
+    await save(CAROL, 'https://push.test/later', zoneWhere(12), 18);
+    await save(CAROL, 'https://push.test/missed', zoneWhere(22), 18);
+    await save(DAVE, 'https://push.test/practised', zoneWhere(18), 18);
+    await db.query(
+      `insert into public.active_days (user_id, day) values ($1, (now() at time zone $2)::date)`,
+      [DAVE, zoneWhere(18)],
+    );
+
+    expect(await claim()).toEqual(['https://push.test/due']);
+    // The next run, or an overlapping one, finds nothing left.
+    expect(await claim()).toEqual([]);
+  });
+
+  it('refuse a time zone that would break the run for everyone', async () => {
+    await expect(save(CAROL, 'https://push.test/bad', 'Mars/Olympus', 9)).rejects.toMatchObject({
+      code: '22023',
+    });
+  });
+
+  it('follow the browser when someone else signs in on it', async () => {
+    await save(CAROL, 'https://push.test/shared', 'UTC', 9);
+    await save(DAVE, 'https://push.test/shared', 'UTC', 10);
+    const { rows } = await db.query<{ user_id: string }>(
+      `select user_id from public.push_subscriptions where endpoint = 'https://push.test/shared'`,
+    );
+    expect(rows).toEqual([{ user_id: DAVE }]);
+  });
+
+  it('keep at most ten browsers a person', async () => {
+    for (let i = 0; i < 12; i += 1) await save(DAVE, `https://push.test/many-${i}`, 'UTC', 9);
+    const { rows } = await db.query<{ n: number; newest: boolean }>(
+      `select count(*)::int as n, bool_or(endpoint = 'https://push.test/many-11') as newest
+       from public.push_subscriptions where user_id = $1`,
+      [DAVE],
+    );
+    expect(rows[0]).toEqual({ n: 10, newest: true });
+  });
+});

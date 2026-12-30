@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   description:
     'Functional ear training with honest progress tracking and a daily challenge everyone shares.',
   applicationName: 'Overtone',
+  appleWebApp: { capable: true, title: 'Overtone' },
 };
 
 export const viewport: Viewport = {

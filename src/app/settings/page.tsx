@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 
+import { ReminderSetting } from '@/components/reminders/ReminderSetting';
 import { AccountSetting } from '@/components/settings/AccountSetting';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { DrillSettings } from '@/components/settings/DrillSettings';
@@ -19,6 +20,7 @@ export default function SettingsPage() {
       <div className="mt-5 flex flex-col gap-4">
         <AccountSetting />
         <DrillSettings />
+        <ReminderSetting />
         <PlacementSetting />
         <ThemeSetting />
         <DeleteAccount />

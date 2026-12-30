@@ -344,6 +344,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          last_sent_on: string | null;
+          p256dh: string;
+          remind_hour: number;
+          time_zone: string;
+          user_id: string;
+        };
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          last_sent_on?: string | null;
+          p256dh: string;
+          remind_hour: number;
+          time_zone: string;
+          user_id: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          last_sent_on?: string | null;
+          p256dh?: string;
+          remind_hour?: number;
+          time_zone?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       sessions: {
         Row: {
           accuracy: number | null;
@@ -481,6 +514,14 @@ export type Database = {
           seed: string;
         }[];
       };
+      claim_due_reminders: {
+        Args: never;
+        Returns: {
+          auth: string;
+          endpoint: string;
+          p256dh: string;
+        }[];
+      };
       claim_username: {
         Args: { candidate: string };
         Returns: {
@@ -534,6 +575,16 @@ export type Database = {
       };
       has_challenge_result: { Args: { challenge: string }; Returns: boolean };
       is_challenge_creator: { Args: { challenge: string }; Returns: boolean };
+      save_push_subscription: {
+        Args: {
+          p_auth: string;
+          p_endpoint: string;
+          p_p256dh: string;
+          p_remind_hour: number;
+          p_time_zone: string;
+        };
+        Returns: undefined;
+      };
       username_available: { Args: { candidate: string }; Returns: boolean };
     };
     Enums: {

@@ -259,6 +259,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // queue stays on disk keyed by user id, and goes out next time they sign
     // in on this device.
     await store?.flush().catch(() => undefined);
+    // While still signed in, or the row can't be deleted. A shared device must
+    // not go on reminding someone who has left it.
+    await import('@/lib/push/client')
+      .then(({ disableReminders }) => disableReminders(supabase))
+      .catch(() => undefined);
     await supabase.auth.signOut();
   }, [store]);
 
