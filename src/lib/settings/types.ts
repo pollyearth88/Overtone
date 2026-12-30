@@ -25,7 +25,25 @@ export type InstrumentLabelMode = (typeof INSTRUMENT_LABEL_MODES)[number];
 export const ANSWER_INPUTS = ['buttons', 'piano', 'fretboard'] as const;
 export type AnswerInput = (typeof ANSWER_INPUTS)[number];
 
+/** What the user plays. Asked once at onboarding. */
+export const PLAYED_INSTRUMENTS = [
+  'piano',
+  'guitar',
+  'strings',
+  'winds',
+  'voice',
+  'other',
+] as const;
+export type PlayedInstrument = (typeof PLAYED_INSTRUMENTS)[number];
+
+/** Roughly how much ear training they have done. Sets where placement starts. */
+export const EXPERIENCES = ['beginner', 'some', 'experienced'] as const;
+export type Experience = (typeof EXPERIENCES)[number];
+
 export interface UserSettings {
+  /** `null` until onboarding asks (or for good, if it was skipped). */
+  plays: PlayedInstrument | null;
+  experience: Experience | null;
   /**
    * Instruments the drill may rotate through. A *preference*, not a
    * constraint — `rollVoicing` substitutes a wider instrument when none of
@@ -52,6 +70,8 @@ export const AUTO_ADVANCE_MS_RANGE = { min: 600, max: 3000, step: 100 } as const
 export const CADENCE_GAP_MS_RANGE = { min: 200, max: 1500, step: 50 } as const;
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
+  plays: null,
+  experience: null,
   instruments: INSTRUMENT_IDS,
   autoAdvance: true,
   autoAdvanceMs: 1400,
@@ -60,7 +80,11 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   answerInput: 'buttons',
 };
 
-function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
+function oneOf<T extends string, F extends T | null>(
+  options: readonly T[],
+  value: unknown,
+  fallback: F,
+): T | F {
   return typeof value === 'string' && (options as readonly string[]).includes(value)
     ? (value as T)
     : fallback;
@@ -96,6 +120,8 @@ export function parseUserSettings(raw: unknown): UserSettings {
     : [];
 
   return {
+    plays: oneOf(PLAYED_INSTRUMENTS, input.plays, null),
+    experience: oneOf(EXPERIENCES, input.experience, null),
     instruments: instruments.length > 0 ? instruments : DEFAULT_USER_SETTINGS.instruments,
     autoAdvance:
       typeof input.autoAdvance === 'boolean'
@@ -124,6 +150,8 @@ export function parseUserSettings(raw: unknown): UserSettings {
  * round-trip would share the frozen default array.
  */
 export function serialiseUserSettings(settings: UserSettings): {
+  plays: PlayedInstrument | null;
+  experience: Experience | null;
   instruments: string[];
   autoAdvance: boolean;
   autoAdvanceMs: number;
@@ -132,6 +160,8 @@ export function serialiseUserSettings(settings: UserSettings): {
   answerInput: AnswerInput;
 } {
   return {
+    plays: settings.plays,
+    experience: settings.experience,
     instruments: [...settings.instruments],
     autoAdvance: settings.autoAdvance,
     autoAdvanceMs: settings.autoAdvanceMs,
@@ -144,6 +174,8 @@ export function serialiseUserSettings(settings: UserSettings): {
 /** Value equality, so a no-op save does not churn the database. */
 export function sameUserSettings(a: UserSettings, b: UserSettings): boolean {
   return (
+    a.plays === b.plays &&
+    a.experience === b.experience &&
     a.autoAdvance === b.autoAdvance &&
     a.autoAdvanceMs === b.autoAdvanceMs &&
     a.cadenceGapMs === b.cadenceGapMs &&

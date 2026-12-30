@@ -2,6 +2,7 @@ import { AppHeader } from '@/components/home/AppHeader';
 import { DailyChallengeCard } from '@/components/home/DailyChallengeCard';
 import { FriendChallengeRow } from '@/components/home/FriendChallengeRow';
 import { SkillList } from '@/components/home/SkillList';
+import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
 import { greetingFor, mockHome } from '@/lib/mock/home';
 
 // Rendered per request so the greeting is not baked in at build time.
@@ -16,6 +17,7 @@ export default function HomePage() {
 
   return (
     <>
+      <OnboardingGate />
       <AppHeader displayName={displayName} initials={initials} streak={streak} />
 
       <main id="main" className="mt-6 flex flex-col gap-6">

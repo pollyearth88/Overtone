@@ -75,6 +75,12 @@ export interface AuthContextValue {
 
   sync: SyncStatus | null;
 
+  /**
+   * True once `getDataStore()` returns the store this user should be reading.
+   * Before that, a component mounting on a signed-in page would read the local
+   * mirror and never look again.
+   */
+  storeReady: boolean;
   signOut(): Promise<void>;
   /** Re-read the profile — after claiming a username, say. */
   refreshProfile(): Promise<void>;
@@ -308,6 +314,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mergeState: current?.mergeState ?? 'idle',
       mergeError: current?.mergeError ?? null,
       sync: status === 'signedIn' ? (current?.sync ?? IDLE_SYNC) : null,
+      storeReady: status !== 'loading' && (status !== 'signedIn' || current !== null),
       signOut,
       refreshProfile,
       // Entitlements read the plan off the profile. Signed out is `free`, which
@@ -333,6 +340,7 @@ const FALLBACK: AuthContextValue = {
   mergeState: 'idle',
   mergeError: null,
   sync: null,
+  storeReady: true,
   signOut: async () => undefined,
   refreshProfile: async () => undefined,
   can: (feature) => can(null, feature),

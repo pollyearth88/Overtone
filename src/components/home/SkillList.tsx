@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+import { useAuth } from '@/components/auth/AuthProvider';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ChevronRightIcon } from '@/components/ui/icons';
 import { getDataStore } from '@/lib/data/activeStore';
@@ -41,9 +42,11 @@ function SkillRow({ skill }: { skill: SkillView }) {
  * paint.
  */
 export function SkillList() {
+  const { storeReady, userId } = useAuth();
   const [skills, setSkills] = useState<SkillView[] | null>(null);
 
   useEffect(() => {
+    if (!storeReady) return;
     let cancelled = false;
     void loadAllSkillViews(getDataStore()).then((views) => {
       if (!cancelled) setSkills(views);
@@ -51,7 +54,7 @@ export function SkillList() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [storeReady, userId]);
 
   return (
     <section aria-labelledby="your-skills">

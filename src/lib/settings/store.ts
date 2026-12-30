@@ -134,8 +134,11 @@ export const useSettingsStore = create<SettingsState>((set, getState) => {
     },
 
     reset() {
-      set({ settings: DEFAULT_USER_SETTINGS });
-      persist(DEFAULT_USER_SETTINGS);
+      // What they play is a fact about them, not a preference to undo.
+      const { plays, experience } = getState().settings;
+      const next = { ...DEFAULT_USER_SETTINGS, plays, experience };
+      set({ settings: next });
+      persist(next);
     },
   };
 });

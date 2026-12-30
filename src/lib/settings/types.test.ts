@@ -43,6 +43,8 @@ describe('parseUserSettings', () => {
       cadenceGapMs: 700,
       instrumentLabels: 'solfege' as const,
       answerInput: 'fretboard' as const,
+      plays: 'guitar' as const,
+      experience: 'some' as const,
     };
     expect(parseUserSettings(serialiseUserSettings(settings))).toEqual(settings);
   });
