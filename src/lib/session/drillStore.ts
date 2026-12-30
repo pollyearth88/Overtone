@@ -37,11 +37,7 @@ import { getDataStore } from '../data/activeStore';
 import type { DataStore, SkillProgress } from '../data/types';
 import { applyAnswer, applyLevelTest, newSkillProgress, setLevel } from '../learning/progress';
 import { ADAPTIVE_WINDOW } from '../learning/adaptive';
-import {
-  LEVEL_TEST_QUESTION_COUNT,
-  PRACTICE_QUESTION_COUNT,
-  summariseAnswers,
-} from '../learning/mastery';
+import { summariseAnswers } from '../learning/mastery';
 import { getMode } from '../modes/registry';
 import type { ModeId, Question, SessionKind } from '../modes/types';
 import { currentSettings } from '../settings/store';
@@ -506,7 +502,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
         );
         if (progress !== existing) await store.saveSkillProgress(progress);
 
-        const count = options.kind === 'test' ? LEVEL_TEST_QUESTION_COUNT : PRACTICE_QUESTION_COUNT;
+        const count = definition.sessionLength[options.kind];
 
         const { questions } = definition.generator.generate({
           seed,

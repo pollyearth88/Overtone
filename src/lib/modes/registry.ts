@@ -12,6 +12,7 @@
  */
 
 import { getInstrument } from '../audio/instruments';
+import { DEFAULT_SESSION_LENGTH, type SessionLength } from '../learning/mastery';
 import { DEGREE_FEEL, degreeLabel, isDegree, noteToDegree, solfege } from '../theory/degrees';
 import { keyLabel } from '../theory/keys';
 import { INTERVAL_LABELS, isIntervalId } from '../theory/intervals';
@@ -82,6 +83,8 @@ export interface ModeDefinition {
   slug: string;
   generator: Generator;
   levels: readonly LevelSummary[];
+  /** Questions per session. Every mode aims at about five minutes of practice. */
+  sessionLength: SessionLength;
   /** Total choices a level has — what the adaptive rule counts up to. */
   levelChoiceCount(level: number): number;
   carriesForward(level: number, masteredLevels: readonly number[]): boolean;
@@ -145,6 +148,7 @@ const scaleDegrees: ModeDefinition = {
       .join(' · '),
     choiceCount: levelChoiceCount(spec.level),
   })),
+  sessionLength: DEFAULT_SESSION_LENGTH,
   levelChoiceCount,
   carriesForward: carriesForwardInto,
   starterCount: levelStarterCount,
@@ -170,6 +174,7 @@ const intervals: ModeDefinition = {
   slug: 'intervals',
   generator: intervalsGenerator,
   levels: fromLadder(INTERVAL_LEVELS),
+  sessionLength: DEFAULT_SESSION_LENGTH,
   levelChoiceCount: (level) => levelItems(intervalLevelSpec(level)).length,
   carriesForward,
   starterCount: (level, carried) => starterCount(intervalLevelSpec(level), carried),
@@ -194,6 +199,7 @@ const chords: ModeDefinition = {
   slug: 'chords',
   generator: chordsGenerator,
   levels: fromLadder(CHORD_LEVELS),
+  sessionLength: DEFAULT_SESSION_LENGTH,
   levelChoiceCount: (level) => levelItems(chordLevelSpec(level)).length,
   carriesForward,
   starterCount: (level, carried) => starterCount(chordLevelSpec(level), carried),
@@ -222,6 +228,9 @@ const progressions: ModeDefinition = {
   slug: 'progressions',
   generator: progressionsGenerator,
   levels: fromLadder(PROGRESSION_LEVELS),
+  // Four scored chords and ~8s of audio per question, so ~21s each. Both
+  // lengths still give more than the 20 scored answers the adaptive rule needs.
+  sessionLength: { practice: 12, test: 10 },
   levelChoiceCount: (level) => levelItems(progressionLevelSpec(level)).length,
   carriesForward,
   starterCount: (level, carried) => starterCount(progressionLevelSpec(level), carried),
@@ -250,6 +259,8 @@ const dictation: ModeDefinition = {
   slug: 'dictation',
   generator: dictationGenerator,
   levels: fromLadder(DICTATION_LEVELS),
+  // Three to five scored notes and ~6s of audio per question, so ~18s each.
+  sessionLength: { practice: 15, test: 10 },
   levelChoiceCount: (level) => levelItems(dictationLevelSpec(level)).length,
   carriesForward,
   starterCount: (level, carried) => starterCount(dictationLevelSpec(level), carried),

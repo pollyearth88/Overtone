@@ -8,8 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { PlayIcon, TargetIcon } from '@/components/ui/icons';
 import { getDataStore } from '@/lib/data/activeStore';
-import { PRACTICE_QUESTION_COUNT, LEVEL_TEST_QUESTION_COUNT } from '@/lib/learning/mastery';
-import { describeItem } from '@/lib/modes/registry';
+import { describeItem, getMode } from '@/lib/modes/registry';
 import { MIXED_REVIEW_QUESTION_COUNT } from '@/lib/modes/mixedReview';
 import { loadAllSkillViews, type SkillView } from '@/lib/modes/skillView';
 
@@ -24,6 +23,7 @@ function dueLabels(skill: SkillView): string[] {
 
 function ModeCard({ skill }: { skill: SkillView }) {
   const due = dueLabels(skill);
+  const length = getMode(skill.mode).sessionLength;
   const drill = `/drill/${skill.slug}?level=${skill.level}`;
 
   return (
@@ -50,10 +50,7 @@ function ModeCard({ skill }: { skill: SkillView }) {
 
       <div className="mt-3 flex gap-2">
         <Link href={`${drill}&kind=practice`} className="flex-1">
-          <Button
-            fullWidth
-            aria-label={`Practise ${skill.name}, ${PRACTICE_QUESTION_COUNT} questions`}
-          >
+          <Button fullWidth aria-label={`Practise ${skill.name}, ${length.practice} questions`}>
             <PlayIcon className="size-4" /> Practice
           </Button>
         </Link>
@@ -61,7 +58,7 @@ function ModeCard({ skill }: { skill: SkillView }) {
           <Button
             fullWidth
             variant="outline"
-            aria-label={`${skill.name} level test, ${LEVEL_TEST_QUESTION_COUNT} questions, no feedback`}
+            aria-label={`${skill.name} level test, ${length.test} questions, no feedback`}
           >
             <TargetIcon className="size-4" /> Level test
           </Button>
@@ -128,8 +125,8 @@ export function PracticeOptions() {
         <Link href="/learn" className="underline">
           Learn
         </Link>{' '}
-        tab — any level can be opened at any time. A level test is {LEVEL_TEST_QUESTION_COUNT}{' '}
-        questions with no feedback.
+        tab — any level can be opened at any time. A level test is 10 to 15 questions with no
+        feedback.
       </p>
     </div>
   );

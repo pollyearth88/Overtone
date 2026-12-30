@@ -13,6 +13,17 @@ export const LEVEL_TEST_PASS_RATIO = 0.9;
 /** The practice session length from the spec: 20 questions, about 5 minutes. */
 export const PRACTICE_QUESTION_COUNT = 20;
 
+/** How many questions a mode asks in one sitting. */
+export interface SessionLength {
+  practice: number;
+  test: number;
+}
+
+export const DEFAULT_SESSION_LENGTH: SessionLength = {
+  practice: PRACTICE_QUESTION_COUNT,
+  test: LEVEL_TEST_QUESTION_COUNT,
+};
+
 /** How many correct answers a test of `total` questions needs. */
 export function levelTestPassMark(total: number = LEVEL_TEST_QUESTION_COUNT): number {
   return Math.ceil(total * LEVEL_TEST_PASS_RATIO);

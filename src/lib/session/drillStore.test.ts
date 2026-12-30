@@ -527,6 +527,64 @@ describe('the drill session', () => {
     });
   });
 
+  describe('session length', () => {
+    /** Answers every multi-part question, getting the first `wrongParts` parts wrong. */
+    async function answerParts(wrongParts = 0) {
+      let wrongLeft = wrongParts;
+      for (let guard = 0; guard < 40; guard += 1) {
+        const state = useDrillStore.getState();
+        const question = state.questions[state.index];
+        if (state.phase === 'summary' || !question?.parts) return;
+        for (const part of question.parts) {
+          const wrong = question.choices.find(
+            (choice) => !choice.locked && choice.id !== part.correctChoiceId,
+          )!;
+          await useDrillStore.getState().answer(wrongLeft > 0 ? wrong.id : part.correctChoiceId);
+          wrongLeft -= 1;
+        }
+        await useDrillStore.getState().submitParts();
+        if (useDrillStore.getState().phase === 'feedback') await useDrillStore.getState().next();
+      }
+    }
+
+    it.each(['progressions', 'dictation'] as const)(
+      '%s practice is shorter but still long enough to earn a choice',
+      async (mode) => {
+        const { getMode } = await import('../modes/registry');
+        const length = getMode(mode).sessionLength;
+        // Level 2 opened cold has choices left to earn.
+        await useDrillStore.getState().start({ mode, level: 2, kind: 'practice', seed: 'len' });
+        const before = useDrillStore.getState().progress!.unlockedChoices;
+        expect(useDrillStore.getState().questions).toHaveLength(length.practice);
+        expect(length.practice).toBeLessThan(PRACTICE_QUESTION_COUNT);
+
+        await answerParts();
+        expect(useDrillStore.getState().phase).toBe('summary');
+        const after = await getDataStore().getSkillProgress(mode);
+        expect(after!.unlockedChoices).toBeGreaterThan(before);
+      },
+    );
+
+    it.each(['progressions', 'dictation'] as const)(
+      '%s level test passes at 90%% of its scored parts and fails just under',
+      async (mode) => {
+        await useDrillStore.getState().start({ mode, level: 1, kind: 'test', seed: 'len' });
+        const parts = useDrillStore
+          .getState()
+          .questions.reduce((sum, question) => sum + question.parts!.length, 0);
+        const allowed = parts - Math.ceil(parts * 0.9);
+
+        await answerParts(allowed + 1);
+        expect(useDrillStore.getState().testPassed).toBe(false);
+
+        await useDrillStore.getState().start({ mode, level: 1, kind: 'test', seed: 'len' });
+        await answerParts(allowed);
+        expect(useDrillStore.getState().testPassed).toBe(true);
+        expect(useDrillStore.getState().unlockedLevel).toBe(2);
+      },
+    );
+  });
+
   describe('mixed review', () => {
     it('opens one session per mode and records each answer under its own mode', async () => {
       const store = getDataStore();
