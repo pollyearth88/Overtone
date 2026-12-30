@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
+import { FriendButton } from './FriendButton';
 import { Button } from '@/components/ui/Button';
 import {
   REPORT_REASONS,
@@ -28,20 +29,44 @@ export function PlayerMenu({
   username: string;
   /** Hides "Add friend". */
   isFriend?: boolean;
-  /** Called after a request or a block, so the list around it can reload. */
+  /**
+   * Called after a request or a block, once the dialog has closed, so the list
+   * around it can reload. Any sooner and a reload that drops this row would
+   * take the dialog, and its message, with it.
+   */
   onChange?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const changed = useRef(false);
   const title = useId();
   const [view, setView] = useState<View>('actions');
   const [reason, setReason] = useState<ReportReason>('username');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Changing view removes the button that was pressed, and focus with it.
+  useEffect(() => {
+    if (view === 'actions' || !dialog.current?.open) return;
+    (typeof view === 'object' ? close : heading).current?.focus();
+  }, [view]);
+
+  const tellParent = () => {
+    if (!changed.current) return;
+    changed.current = false;
+    onChange?.();
+  };
+
   const open = () => {
     setView('actions');
     setError(null);
     dialog.current?.showModal();
+  };
+
+  const show = (next: 'report' | 'block') => {
+    setError(null);
+    setView(next);
   };
 
   /** Runs one action, showing its result in place of the choices. */
@@ -50,7 +75,9 @@ export function PlayerMenu({
     setError(null);
     try {
       setView({ done: await work() });
-      if (changes) onChange?.();
+      changed.current ||= changes;
+      // Closed while this was on its way.
+      if (!dialog.current?.open) tellParent();
     } catch {
       setError('That didn’t work. Check your connection and try again.');
     } finally {
@@ -68,9 +95,9 @@ export function PlayerMenu({
   const report = () =>
     run(async () => {
       const outcome = await reportUser(username, reason);
-      return outcome === 'limit'
-        ? 'You’ve sent a lot of reports today. Try again tomorrow.'
-        : 'Thanks. We’ll take a look.';
+      if (outcome === 'limit') return 'You’ve sent a lot of reports today. Try again tomorrow.';
+      if (outcome === 'not-found') return `There’s nobody called @${username} any more.`;
+      return 'Thanks. We’ll take a look.';
     }, false);
 
   return (
@@ -88,6 +115,7 @@ export function PlayerMenu({
       <dialog
         ref={dialog}
         aria-labelledby={title}
+        onClose={tellParent}
         // A click on the backdrop lands on the dialog itself.
         onClick={(event) => {
           if (event.target === dialog.current) dialog.current?.close();
@@ -95,23 +123,24 @@ export function PlayerMenu({
         className="bg-surface text-text border-border rounded-card backdrop:bg-bg/80 m-auto w-[calc(100%-2rem)] max-w-sm border p-0"
       >
         <div className="flex flex-col gap-2 p-5">
-          <h2 id={title} className="truncate font-mono text-base font-medium">
-            @{username}
+          <h2 id={title} ref={heading} tabIndex={-1} className="mb-1 text-base font-medium">
+            {view === 'report' ? 'Report ' : view === 'block' ? 'Block ' : null}
+            <span className="font-mono wrap-anywhere">@{username}</span>
           </h2>
 
           {view === 'actions' ? (
             <>
               {isFriend ? null : (
-                <Button variant="outline" disabled={busy} onClick={() => void add()}>
+                <FriendButton variant="outline" busy={busy} onClick={() => void add()}>
                   Add friend
-                </Button>
+                </FriendButton>
               )}
-              <Button variant="outline" onClick={() => setView('report')}>
+              <FriendButton variant="outline" busy={busy} onClick={() => show('report')}>
                 Report
-              </Button>
-              <Button variant="outline" onClick={() => setView('block')}>
+              </FriendButton>
+              <FriendButton variant="outline" busy={busy} onClick={() => show('block')}>
                 Block
-              </Button>
+              </FriendButton>
             </>
           ) : null}
 
@@ -132,25 +161,29 @@ export function PlayerMenu({
                   </label>
                 ))}
               </fieldset>
-              <Button disabled={busy} onClick={() => void report()}>
+              <FriendButton busy={busy} onClick={() => void report()}>
                 Send report
-              </Button>
+              </FriendButton>
             </>
           ) : null}
 
           {view === 'block' ? (
             <>
-              <p className="text-sm">
+              <p className="mb-2 text-sm">
                 Neither of you will be able to send the other friend requests or challenges. If
                 you’re friends, that ends. They aren’t told.
               </p>
-              <Button disabled={busy} onClick={() => void block()}>
-                Block @{username}
-              </Button>
+              <FriendButton busy={busy} onClick={() => void block()}>
+                Block
+              </FriendButton>
             </>
           ) : null}
 
-          <p role="status" className="text-sm empty:hidden">
+          {/* Always rendered: a live region that appears with its text may not be read. */}
+          <p
+            role="status"
+            className={typeof view === 'object' ? 'mb-1 text-sm wrap-anywhere' : 'sr-only'}
+          >
             {typeof view === 'object' ? view.done : ''}
           </p>
           {error ? (
@@ -158,7 +191,7 @@ export function PlayerMenu({
               {error}
             </p>
           ) : null}
-          <Button variant="ghost" onClick={() => dialog.current?.close()}>
+          <Button ref={close} variant="ghost" onClick={() => dialog.current?.close()}>
             {typeof view === 'object' ? 'Close' : 'Cancel'}
           </Button>
         </div>
