@@ -16,6 +16,7 @@ import {
   type PlacementSuggestion,
 } from '@/lib/learning/placement';
 import { availableModes } from '@/lib/modes/registry';
+import { playableInstruments } from '@/lib/offline/instruments';
 import { useDrillStore } from '@/lib/session/drillStore';
 import { currentSettings } from '@/lib/settings/store';
 
@@ -36,7 +37,11 @@ export function Placement() {
   const begin = useCallback(async () => {
     const { experience, instruments } = currentSettings();
     const seed = `placement${Math.trunc(Math.random() * 0xffffffff)}`;
-    const next = createPlacementPlan({ seed, experience, instruments });
+    const next = createPlacementPlan({
+      seed,
+      experience,
+      instruments: await playableInstruments(instruments),
+    });
     plan.current = next;
     setSuggestions(null);
     setStarted(true);

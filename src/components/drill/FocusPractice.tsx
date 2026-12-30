@@ -10,6 +10,7 @@ import { getDataStore } from '@/lib/data/activeStore';
 import { prepareFocus } from '@/lib/modes/focus';
 import { getMode } from '@/lib/modes/registry';
 import type { ModeId } from '@/lib/modes/types';
+import { playableInstruments } from '@/lib/offline/instruments';
 import { useDrillStore } from '@/lib/session/drillStore';
 import { currentSettings } from '@/lib/settings/store';
 
@@ -51,7 +52,7 @@ export function FocusPractice({ mode, items }: { mode: ModeId; items: string }) 
     const prepared = await prepareFocus(getDataStore(), getMode(mode), {
       itemKeys: items.split(',').filter(Boolean),
       seed,
-      settings: { instruments: currentSettings().instruments },
+      settings: { instruments: await playableInstruments(currentSettings().instruments) },
     });
     if (prepared.questions.length === 0) {
       setNothing(true);

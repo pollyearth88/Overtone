@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { DrillBody, useDrillKeyboard } from './Drill';
 import { getDataStore } from '@/lib/data/activeStore';
 import { prepareMixedReview } from '@/lib/modes/mixedReview';
+import { playableInstruments } from '@/lib/offline/instruments';
 import { useDrillStore } from '@/lib/session/drillStore';
 import { currentSettings } from '@/lib/settings/store';
 
@@ -30,7 +31,7 @@ export function MixedReview() {
   const begin = useCallback(async () => {
     const seed = freshSeed();
     const prepared = await prepareMixedReview(getDataStore(), seed, {
-      instruments: currentSettings().instruments,
+      instruments: await playableInstruments(currentSettings().instruments),
     });
     await startWith(prepared, { mode: 'mixed', seed });
   }, [startWith]);

@@ -42,6 +42,7 @@ import { applyAnswer, applyLevelTest, newSkillProgress, setLevel } from '../lear
 import { ADAPTIVE_WINDOW } from '../learning/adaptive';
 import { summariseAnswers } from '../learning/mastery';
 import { getMode } from '../modes/registry';
+import { playableInstruments } from '../offline/instruments';
 import type { ModeId, Question, SessionKind } from '../modes/types';
 import { currentSettings } from '../settings/store';
 import { DEFAULT_USER_SETTINGS, type UserSettings } from '../settings/types';
@@ -699,7 +700,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
           kind: options.kind,
           dueItemKeys: await store.getDueItemKeys(mode),
           settings: {
-            instruments: settings.instruments,
+            instruments: await playableInstruments(settings.instruments),
             // A test measures the level, so it asks the whole level. Practice
             // only asks what the adaptive rule has unlocked.
             ...(options.kind === 'test'

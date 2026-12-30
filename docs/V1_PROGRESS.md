@@ -25,19 +25,19 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 ## Part 2: finish the app
 
 - [ ] 1. Stats tab
-- [ ] 2. MIDI
+- [x] 2. MIDI
 - [x] 3. Offline
-- [ ] 4. Desktop layout
+- [x] 4. Desktop layout
 - [x] 5. Black keys and the 70% bar
 - [ ] 6. Polish pass
 - [ ] 7. About, privacy, terms
-- [ ] 8. Metadata, share image, 404, headers
+- [x] 8. Metadata, share image, 404, headers
 - [ ] 9. Lighthouse
 - [ ] 10. Playwright flows
 
 ## Part 3: check the work
 
 - [ ] 1. Three reviews, findings confirmed and fixed
-- [ ] 2. Migrations on an empty database and on top of the live 12
+- [x] 2. Migrations on an empty database and on top of the live 12
 - [ ] 3. Final checks, CI green, worktrees removed
 - [ ] 4. Docs

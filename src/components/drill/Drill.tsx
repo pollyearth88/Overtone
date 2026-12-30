@@ -12,7 +12,9 @@ import { DrillHeader } from './DrillHeader';
 import { FeedbackBar } from './FeedbackBar';
 import { PlayButton } from './PlayButton';
 import { SessionSummary } from './SessionSummary';
+import { SessionPanel } from './SessionPanel';
 import { SlotRow } from './SlotRow';
+import { SoundNotice } from './SoundNotice';
 import { InputPicker, InstrumentInput } from './InstrumentInput';
 import { MidiInput } from './MidiInput';
 import { answerMarks } from '@/lib/modes/instrumentLabels';
@@ -22,6 +24,7 @@ import { getMode, type ModeDefinition } from '@/lib/modes/registry';
 import { degreeForShortcut, numberFromKeyCode } from '@/lib/modes/degreeShortcuts';
 import { indexFromKeyCode, indexShortcutLabel } from '@/lib/modes/choiceShortcuts';
 import type { ModeId, Question } from '@/lib/modes/types';
+import { cn } from '@/lib/cn';
 import { ADAPTIVE_MIN_ACCURACY, ADAPTIVE_WINDOW } from '@/lib/learning/adaptive';
 
 export interface DrillProps {
@@ -29,6 +32,9 @@ export interface DrillProps {
   level: number;
   kind: 'practice' | 'test';
 }
+
+/** The desktop's right-hand column. Important, to win over the grid's own `*:col-start-1`. */
+const PANEL = 'lg:col-start-2! lg:row-span-9 lg:row-start-1';
 
 /** Matches `--animate-shake` in globals.css. */
 const SHAKE_MS = 320;
@@ -209,6 +215,9 @@ export function DrillBody({
   const lastAnswer = useDrillStore((state) => state.lastAnswer);
   const unlockedChoice = useDrillStore((state) => state.unlockedChoice);
   const isPlaying = useDrillStore((state) => state.isPlaying);
+  const sound = useDrillStore((state) => state.sound);
+  const results = useDrillStore((state) => state.results);
+  const playQuestion = useDrillStore((state) => state.playQuestion);
   const activePart = useDrillStore((state) => state.activePart);
   const settings = useDrillStore((state) => state.settings);
   const testPassed = useDrillStore((state) => state.testPassed);
@@ -372,7 +381,13 @@ export function DrillBody({
       : undefined;
 
   return (
-    <main id="main" className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 pt-1">
+    // One column on a phone. From 1024px the instrument, or how the session is
+    // going, sits beside the question; `lg:col-start-2` is what moves it.
+    <main
+      id="main"
+      data-wide
+      className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 pt-1 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:grid-rows-[repeat(12,auto)] lg:items-start lg:gap-x-12 lg:*:col-start-1"
+    >
       <DrillHeader
         questionNumber={index + 1}
         questionCount={total}
@@ -393,10 +408,12 @@ export function DrillBody({
 
       <div className="flex flex-col items-center gap-3 py-2">
         <PlayButton
-          onClick={() => void replayNote()}
+          // After a silent start, the whole question: the key as well as the note.
+          onClick={() => void (sound === 'ready' ? replayNote() : playQuestion())}
           isPlaying={isPlaying}
           label={definition.replayLabel}
         />
+        <SoundNotice sound={sound} onRetry={() => void playQuestion()} />
         {definition.referenceLabel ? (
           <Button
             variant="ghost"
@@ -456,7 +473,7 @@ export function DrillBody({
       ) : null}
 
       {instrumentInput ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 lg:col-start-2! lg:row-span-3 lg:row-start-1">
           <InstrumentInput
             input={instrumentInput}
             musicalKey={question.voicing.key}
@@ -500,6 +517,18 @@ export function DrillBody({
       <p className="text-muted touch:hidden text-center text-xs" data-shortcut-hint>
         {shortcutHint(definition, parts !== undefined)}
       </p>
+
+      <aside
+        aria-label="This session"
+        className={cn('hidden lg:block', PANEL, instrumentInput && 'lg:row-start-4')}
+      >
+        <SessionPanel
+          results={results}
+          total={total}
+          bestCombo={bestCombo}
+          hideResults={kind === 'test' || kind === 'placement'}
+        />
+      </aside>
 
       <div className="mt-auto pt-2">
         {showFeedback ? (
