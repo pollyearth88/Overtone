@@ -64,6 +64,32 @@ test('practice works offline at the level asked for, and unsaved pages say why',
   await expect(page.getByRole('heading', { name: 'You’re offline' })).toBeVisible();
 });
 
+test('what needs a connection says so, and comes back with it', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signInAs(context, await createAccount(uniqueName('tunnel')), baseURL!);
+  await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
+  await page.goto('/play');
+  await expect(page.getByRole('heading', { name: 'Leaderboards' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await readyForOffline(page);
+  await context.setOffline(true);
+
+  // Losing the connection with the page open, and opening it without one.
+  await expect(page.getByText(/Challenges, friends and leaderboards need/)).toBeVisible();
+  await page.goto('/play');
+  await expect(page.getByText(/Challenges, friends and leaderboards need/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: /daily challenge needs/ })).toBeVisible();
+  await page.goto('/daily');
+  await expect(page.getByRole('heading', { name: 'You’re offline' })).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible({ timeout: 30_000 });
+});
+
 test('nothing private is ever saved', async ({ page, context, baseURL }) => {
   await signInAs(context, await createAccount(uniqueName('cache')), baseURL!);
   await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
@@ -87,7 +113,7 @@ test('signed-in practice done offline, after the session has expired, reaches th
   context,
   baseURL,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(200_000);
   const session = await createAccount(uniqueName('train'));
   await signInAs(context, session, baseURL!);
   await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
@@ -116,7 +142,8 @@ test('signed-in practice done offline, after the session has expired, reaches th
   expect(await count()).toBe(before);
 
   await context.setOffline(false);
-  await expect.poll(count, { timeout: 30_000 }).toBe(before + 20);
+  // Supabase won't try to renew the session again for a minute after failing to.
+  await expect.poll(count, { timeout: 100_000 }).toBe(before + 20);
   const days = await sql('select day from public.active_days where user_id = $1', [
     session.user.id,
   ]);

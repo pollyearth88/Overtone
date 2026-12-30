@@ -12,6 +12,7 @@ import { DailyResults } from './DailyResults';
 import { isFinished, newAttempt, saveAttempt, type DailyAttempt } from '@/lib/daily/attempt';
 import type { DailyChallenge } from '@/lib/daily/challenge';
 import { useDaily } from '@/lib/daily/useDaily';
+import { useOnline } from '@/lib/offline/useOnline';
 import { getMode } from '@/lib/modes/registry';
 
 /** Outside the component, so it stays the same function between renders. */
@@ -22,6 +23,7 @@ export function Daily() {
   const router = useRouter();
   const { userId } = useAuth();
   const daily = useDaily();
+  const online = useOnline();
   // Kept on screen once finished, so midnight can't swap the result out.
   const { playing, begin, reset, drillProps } = useFixedAttempt('daily', save);
 
@@ -63,8 +65,14 @@ export function Daily() {
   if (daily.status === 'error') {
     return (
       <main id="main" className="flex flex-col gap-4 pt-2">
-        <h1 className="text-xl font-semibold">Today’s challenge didn’t load</h1>
-        <p className="text-muted text-sm">Check your connection, then try again.</p>
+        <h1 className="text-xl font-semibold">
+          {online ? 'Today’s challenge didn’t load' : 'You’re offline'}
+        </h1>
+        <p className="text-muted text-sm">
+          {online
+            ? 'Check your connection, then try again.'
+            : 'The daily challenge needs a connection. Practice still works, and it counts for your streak.'}
+        </p>
         <Button onClick={daily.reload}>Try again</Button>
         <Button variant="ghost" onClick={close}>
           Back to Home

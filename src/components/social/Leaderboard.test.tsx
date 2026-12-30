@@ -287,7 +287,7 @@ describe('the full board', () => {
     fireEvent.click(await screen.findByRole('button', { name: /@player_1,/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Block' }));
     serve([player(2)]);
-    fireEvent.click(screen.getByRole('button', { name: 'Block @player_1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Block' }));
     expect(await screen.findByText(/@player_1 is blocked/)).toBeInTheDocument();
     expect(blockUser).toHaveBeenCalledWith('player_1');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));

@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 
 import { useAuth } from '@/components/auth/AuthProvider';
+import { OfflineCard } from '@/components/offline/OfflineCard';
 import { Card } from '@/components/ui/Card';
+import { useOnline } from '@/lib/offline/useOnline';
 
 /**
  * Renders its children once there is a signed-in person with a username, which
@@ -22,6 +24,16 @@ export function SocialGate({
   next: string;
 }) {
   const { status, ready } = useAuth();
+  const online = useOnline();
+
+  if (!online) {
+    return (
+      <OfflineCard title="You’re offline">
+        Challenges, friends and leaderboards need a connection. They’ll be back when you are, and
+        practice still works.
+      </OfflineCard>
+    );
+  }
 
   if (ready) return <>{children}</>;
 

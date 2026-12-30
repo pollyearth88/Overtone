@@ -56,5 +56,12 @@ export function useDaily(): DailyState & { reload(): void } {
     };
   }, [auth, userId, version, reload]);
 
+  // Coming back online is a good moment to look again.
+  useEffect(() => {
+    if (state.status !== 'error') return;
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+  }, [state.status, reload]);
+
   return { ...state, reload };
 }

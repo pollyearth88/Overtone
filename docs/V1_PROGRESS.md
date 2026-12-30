@@ -13,20 +13,20 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 
 - [x] 1. Close the write gaps
 - [x] 2. Fixed question sets shared by daily and challenges
-- [ ] 3. Creating a challenge (server done, screens next)
-- [ ] 4. Playing a challenge
-- [ ] 5. Results and rematch
-- [ ] 6. Friends
-- [ ] 7. Play tab and Home row on real data
-- [ ] 8. Leaderboards
-- [ ] 9. Privacy
-- [ ] 10. Tests
+- [x] 3. Creating a challenge
+- [x] 4. Playing a challenge
+- [x] 5. Results and rematch
+- [x] 6. Friends
+- [x] 7. Play tab and Home row on real data
+- [x] 8. Leaderboards
+- [x] 9. Privacy
+- [x] 10. Tests
 
 ## Part 2: finish the app
 
 - [ ] 1. Stats tab
 - [ ] 2. MIDI
-- [ ] 3. Offline
+- [x] 3. Offline
 - [ ] 4. Desktop layout
 - [x] 5. Black keys and the 70% bar
 - [ ] 6. Polish pass

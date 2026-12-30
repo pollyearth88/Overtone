@@ -15,6 +15,7 @@ import { TimeLeft } from './TimeLeft';
 import { isFinished, newChallengeAttempt, saveChallengeAttempt } from '@/lib/challenges/attempt';
 import { challengeSet, type Challenge } from '@/lib/challenges/client';
 import { useChallenge } from '@/lib/challenges/useChallenge';
+import { useOnline } from '@/lib/offline/useOnline';
 import { getMode } from '@/lib/modes/registry';
 import type { Attempt } from '@/lib/ranked/attempt';
 import type { FixedSet } from '@/lib/ranked/fixedSet';
@@ -61,6 +62,7 @@ export function FriendChallenge({ id }: { id: string }) {
   const router = useRouter();
   const { status: auth, userId } = useAuth();
   const state = useChallenge(id);
+  const online = useOnline();
   const { playing, begin, reset, drillProps } = useFixedAttempt('challenge', save);
 
   const signIn = `/auth/sign-in?next=${encodeURIComponent(`/challenge/${id}`)}`;
@@ -107,14 +109,16 @@ export function FriendChallenge({ id }: { id: string }) {
   if (state.status === 'error') {
     return (
       <Message
-        title="The challenge didn’t load"
+        title={online ? 'The challenge didn’t load' : 'You’re offline'}
         actions={
           <Button fullWidth size="lg" onClick={state.retry}>
             Try again
           </Button>
         }
       >
-        Check your connection, then try again.
+        {online
+          ? 'Check your connection, then try again.'
+          : 'Challenges need a connection. This one will still be here when you’re back.'}
       </Message>
     );
   }

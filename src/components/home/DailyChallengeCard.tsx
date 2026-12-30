@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 import { useAuth } from '@/components/auth/AuthProvider';
+import { OfflineCard } from '@/components/offline/OfflineCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
@@ -11,6 +12,7 @@ import { CheckIcon, ClockIcon, PlayIcon } from '@/components/ui/icons';
 import { formatCountdown, msUntilReset } from '@/lib/daily/challenge';
 import { canPostScores } from '@/lib/daily/client';
 import { useDaily } from '@/lib/daily/useDaily';
+import { useOnline } from '@/lib/offline/useOnline';
 import { getMode } from '@/lib/modes/registry';
 
 /** Time until UTC midnight, kept current. */
@@ -40,6 +42,7 @@ const ACTION =
 export function DailyChallengeCard() {
   const daily = useDaily();
   const { userId } = useAuth();
+  const online = useOnline();
 
   if (daily.status === 'loading') {
     return (
@@ -47,6 +50,14 @@ export function DailyChallengeCard() {
         className="bg-primary/80 rounded-card min-h-44 animate-pulse motion-reduce:animate-none"
         aria-hidden="true"
       />
+    );
+  }
+
+  if (daily.status === 'error' && !online) {
+    return (
+      <OfflineCard title="The daily challenge needs a connection">
+        It’ll be here when you’re back online. Practice still works, and it counts for your streak.
+      </OfflineCard>
     );
   }
 

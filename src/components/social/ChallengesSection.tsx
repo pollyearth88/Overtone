@@ -55,7 +55,7 @@ export function ChallengesSection() {
   return (
     <section aria-labelledby="challenges" className="flex flex-col gap-4">
       <div className="flex flex-col gap-2.5">
-        <h2 id="challenges" className="text-lg font-semibold">
+        <h2 id="challenges" className="text-base font-semibold">
           Challenges
         </h2>
         <Link

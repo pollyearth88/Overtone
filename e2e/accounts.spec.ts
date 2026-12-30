@@ -21,3 +21,14 @@ test('someone new picks a username and lands back where they were going', async 
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/\/practice$/);
 });
+
+test('the brand fonts are the ones on screen', async ({ page }) => {
+  await page.goto('/practice');
+  const family = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((node) => getComputedStyle(node).fontFamily);
+  expect(await family('body')).toMatch(/^"?Space Grotesk/);
+  expect(await family('.font-mono')).toMatch(/^"?JetBrains Mono/);
+});

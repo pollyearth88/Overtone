@@ -96,16 +96,9 @@ async function noSidewaysScroll(page: Page) {
   ).toBeLessThanOrEqual(0);
 }
 
-/**
- * The layout puts the font variables on <body>, but the theme reads them on
- * <html>, so pages currently fall back to narrower system fonts. This puts them
- * where they work, to check the real, wider ones fit too.
- */
-async function withBrandFonts(page: Page) {
-  await page.evaluate(async () => {
-    document.documentElement.classList.add(...document.body.classList);
-    await document.fonts.ready;
-  });
+/** Widths only mean something once the real fonts are in. */
+async function withFonts(page: Page) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 async function shoot(page: Page, name: string) {
@@ -167,7 +160,7 @@ test('orders friends by score with ties sharing a rank, for the day, week and al
   await expect(place(page)).toContainText(myWeek.toLocaleString('en'));
   // A name and a score about as long as they get.
   await noSidewaysScroll(page);
-  await withBrandFonts(page);
+  await withFonts(page);
   await noSidewaysScroll(page);
   const name = page.getByText(`@${cat!.name}`).first();
   expect(await name.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
@@ -195,7 +188,7 @@ test('turns pages, keeps my place in view and jumps to it', async ({ page, conte
   );
   await expect(place(page)).toContainText('#61 of 61');
   await expect(place(page)).toBeInViewport({ ratio: 1 });
-  await withBrandFonts(page);
+  await withFonts(page);
   await noSidewaysScroll(page);
   await shoot(page, 'pinned');
 
@@ -216,7 +209,7 @@ test('turns pages, keeps my place in view and jumps to it', async ({ page, conte
   await page.getByRole('navigation', { name: 'Leaderboard pages' }).scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await shoot(page, 'second-page');
-  await withBrandFonts(page);
+  await withFonts(page);
   await noSidewaysScroll(page);
   await shoot(page, 'second-page-fonts');
   await page.goBack();
@@ -268,7 +261,8 @@ test('leaves hidden people off Everyone but not off Friends', async ({
   // Blocking takes them off, but not before the menu has said so.
   await page.getByRole('button', { name: `@${shy!.name}, player options` }).click();
   await page.getByRole('button', { name: 'Block' }).click();
-  await page.getByRole('button', { name: `Block @${shy!.name}` }).click();
+  await expect(page.getByRole('heading', { name: `Block @${shy!.name}` })).toBeVisible();
+  await page.getByRole('button', { name: 'Block' }).click();
   await expect(page.getByText(`@${shy!.name} is blocked.`)).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText('No scores from you or your friends today yet.')).toBeVisible();
@@ -291,7 +285,7 @@ test('tells someone who is hidden that only they can see their rank', async ({
   );
   await expect(place(page)).toContainText('640');
   expect((await readRows(page)).flat()).not.toContain(`@${me.name}`);
-  await withBrandFonts(page);
+  await withFonts(page);
   await noSidewaysScroll(page);
   await shoot(page, 'hidden');
 });

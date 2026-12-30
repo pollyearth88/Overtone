@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import Link from 'next/link';
 
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -89,25 +89,6 @@ export function LeaderboardView({
   const { profile } = useAuth();
   const { state, refresh, retry } = useLeaderboard(query);
   const region = useRef<HTMLDivElement>(null);
-  const stale = useRef(false);
-
-  // Refreshing can remove a row, and the player menu with it, before its "done"
-  // message has been read. So wait for the menu to close. `close` doesn't bubble.
-  useEffect(() => {
-    const node = region.current;
-    const onClose = () => {
-      if (!stale.current) return;
-      stale.current = false;
-      refresh();
-    };
-    node?.addEventListener('close', onClose, true);
-    return () => node?.removeEventListener('close', onClose, true);
-  }, [refresh]);
-
-  const onPlayerChange = () => {
-    if (region.current?.querySelector('dialog[open]')) stale.current = true;
-    else refresh();
-  };
 
   const goTo = (page: BoardQuery['page']) => {
     // The button pressed is about to go, so take focus and the view to the top.
@@ -169,7 +150,7 @@ export function LeaderboardView({
                 caption={`${CAPTION[board]}, ${filter}`}
                 rows={rows}
                 isFriend={(username) => filter === 'friends' || data.friends.has(username)}
-                onPlayerChange={onPlayerChange}
+                onPlayerChange={refresh}
               />
             ) : (
               <EmptyBoard board={board} filter={filter} compact={compact} />

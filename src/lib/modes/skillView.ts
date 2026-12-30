@@ -25,7 +25,7 @@ export interface SkillView {
   /** 0-100, the bar on Home and Learn. */
   percent: number;
   mastered: boolean;
-  /** Every answer earned, so only the level test is left. The bar waits at 70% here. */
+  /** Practice has done its part and only the level test is left. The bar waits at 70% here. */
   testLeft: boolean;
   /** Spaced-review items currently due. */
   dueItemKeys: string[];
@@ -54,6 +54,26 @@ export async function loadSkillView(
   const starterChoices = definition.starterCount(level, carriedForward);
   const mastered = isLevelMastered(progress, level);
 
+  // A level that opens with every answer has none to earn, and would read 70%
+  // before the first question. There, how practice is going fills the bar instead.
+  const nothingToEarn = starterChoices >= totalChoices;
+  const readiness = adaptiveReadiness({
+    // getRecentAnswers is newest-first; the window wants chronological.
+    answers: [...recent].reverse(),
+    unlockedChoices: progress.unlockedChoices,
+    totalChoices: nothingToEarn ? progress.unlockedChoices + 1 : totalChoices,
+  });
+  const percent =
+    nothingToEarn && !mastered
+      ? Math.round(readiness * 70)
+      : levelProgress({
+          unlockedChoices: progress.unlockedChoices,
+          totalChoices,
+          starterChoices,
+          readiness,
+          mastered,
+        });
+
   return {
     mode: definition.id,
     name: definition.name,
@@ -64,20 +84,9 @@ export async function loadSkillView(
     levelLabel: definition.generator.levelLabel(level),
     totalChoices,
     carriedCount: level > 1 && carriedForward ? Math.max(0, starterChoices - 1) : 0,
-    percent: levelProgress({
-      unlockedChoices: progress.unlockedChoices,
-      totalChoices,
-      starterChoices,
-      readiness: adaptiveReadiness({
-        // getRecentAnswers is newest-first; the window wants chronological.
-        answers: [...recent].reverse(),
-        unlockedChoices: progress.unlockedChoices,
-        totalChoices,
-      }),
-      mastered,
-    }),
+    percent,
     mastered,
-    testLeft: !mastered && progress.unlockedChoices >= totalChoices,
+    testLeft: !mastered && percent >= 70,
     dueItemKeys,
   };
 }

@@ -140,7 +140,7 @@ export function FriendsSection() {
     lists !== null && lists.friends.length + lists.incoming.length + lists.outgoing.length === 0;
 
   return (
-    <section aria-labelledby="friends-heading">
+    <section id="friends" aria-labelledby="friends-heading" className="scroll-mt-4">
       <h2
         id="friends-heading"
         ref={heading}
