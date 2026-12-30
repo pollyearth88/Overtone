@@ -1,11 +1,19 @@
-import { PlaceholderPage } from '@/components/PlaceholderPage';
+import { Suspense } from 'react';
+import type { Metadata } from 'next';
+
+import { StatsScreen } from '@/components/stats/StatsScreen';
+import { StatsLoading } from '@/components/stats/StatsLoading';
+
+export const metadata: Metadata = { title: 'Stats — Overtone' };
 
 export default function StatsPage() {
   return (
-    <PlaceholderPage
-      title="Stats"
-      description="Accuracy and speed over time, an activity heatmap, and your weakest items."
-      phase="Phase 8"
-    />
+    <main id="main" className="pt-2">
+      <h1 className="text-2xl font-semibold tracking-tight">Stats</h1>
+      <p className="text-muted mt-1 mb-4 text-sm">How your ear is coming along.</p>
+      <Suspense fallback={<StatsLoading />}>
+        <StatsScreen />
+      </Suspense>
+    </main>
   );
 }
