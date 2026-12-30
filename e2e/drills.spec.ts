@@ -112,7 +112,7 @@ test('dark mode draws black keys dark', async ({ page }) => {
 
 test('mixed review starts from Practice and mixes modes', async ({ page }) => {
   await page.goto('/practice');
-  await page.getByRole('button', { name: 'Start mixed review' }).click();
+  await page.getByRole('link', { name: 'Start mixed review' }).click();
   await expect(page).toHaveURL(/\/drill\/mixed$/);
   await expect(page.getByRole('button', { name: /^Replay the/ })).toBeVisible({ timeout: 30_000 });
   // The chip row names which mode this question comes from.

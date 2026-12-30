@@ -37,7 +37,22 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 
 ## Part 3: check the work
 
-- [ ] 1. Three reviews, findings confirmed and fixed
+- [x] 1. Three reviews, findings confirmed and fixed
 - [x] 2. Migrations on an empty database and on top of the live 12
 - [ ] 3. Final checks, CI green, worktrees removed
 - [x] 4. Docs
+
+## Where this stopped
+
+Everything above is built and pushed. Left in Part 3 item 3:
+
+- [ ] Confirm CI is green on the last commit
+- [ ] One more `pnpm audit` and Lighthouse run on the final code
+
+Lighthouse, December 30, before the last review fixes (performance; accessibility
+and best practices were 100 everywhere): Home 100 mobile, 98 desktop; drill **87
+mobile, below the 90 target**, 99 desktop.
+
+Known and left: an emailed sign-in link signs in whoever opens it (`PLAN.md`, open
+questions); a few buttons on Learn are still two Tab stops; lock icons sit close to
+"III" and "VII" at 320px.
