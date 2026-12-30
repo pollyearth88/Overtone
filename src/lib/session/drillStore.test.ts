@@ -627,6 +627,93 @@ describe('the drill session', () => {
     });
   });
 
+  describe('the daily challenge', () => {
+    async function startDaily() {
+      const { dailyQuestions } = await import('../daily/challenge');
+      const questions = dailyQuestions({
+        date: '2026-12-29',
+        mode: 'intervals',
+        level: 2,
+        seed: 'daily-x',
+        questionCount: 10,
+      });
+      await useDrillStore
+        .getState()
+        .startWith(
+          { questions, progressByMode: {} },
+          { mode: 'intervals', level: 2, seed: 'daily-x', kind: 'daily' },
+        );
+      return questions;
+    }
+
+    it('takes no answer until the last note has sounded, then times from the first', async () => {
+      const { minimumResponseMs } = await import('../daily/timing');
+      const questions = await startDaily();
+      const floor = minimumResponseMs(questions[0]!);
+
+      vi.useFakeTimers();
+      try {
+        engine.playSequence.mockImplementationOnce(
+          () => new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+        );
+        const playing = useDrillStore.getState().playQuestion();
+        await vi.advanceTimersByTimeAsync(floor - 50);
+        await useDrillStore.getState().answer(questions[0]!.correctChoiceId);
+        expect(useDrillStore.getState().phase).toBe('asking');
+
+        await vi.advanceTimersByTimeAsync(450);
+        await useDrillStore.getState().answer(questions[0]!.correctChoiceId);
+        const result = useDrillStore.getState().results[0]!;
+        expect(result.correct).toBe(true);
+        expect(result.responseMs).toBeGreaterThanOrEqual(floor);
+        expect(result.responseMs).toBeLessThan(floor + 600);
+        await vi.advanceTimersByTimeAsync(3000);
+        await playing;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('leaves levels and review alone, and saves the outcome', async () => {
+      const store = getDataStore();
+      await startDaily();
+      const sessionId = useDrillStore.getState().sessionId!;
+      for (let i = 0; i < 10; i += 1) {
+        await useDrillStore.getState().playQuestion();
+        const state = useDrillStore.getState();
+        await state.answer(state.questions[state.index]!.correctChoiceId);
+        await useDrillStore.getState().next();
+      }
+      expect(useDrillStore.getState().phase).toBe('summary');
+      expect(await store.getSkillProgress('intervals')).toBeNull();
+      expect(await store.getItemStats('intervals')).toEqual([]);
+      expect(await store.getSession(sessionId)).toMatchObject({ kind: 'daily', accuracy: 1 });
+    });
+
+    it('picks up where an interrupted attempt stopped', async () => {
+      const questions = await startDaily();
+      for (let i = 0; i < 3; i += 1) {
+        await useDrillStore.getState().playQuestion();
+        await useDrillStore.getState().answer(questions[i]!.correctChoiceId);
+        await useDrillStore.getState().next();
+      }
+      const saved = [...useDrillStore.getState().results];
+      useDrillStore.getState().reset();
+
+      await useDrillStore
+        .getState()
+        .startWith(
+          { questions, progressByMode: {}, resume: saved },
+          { mode: 'intervals', level: 2, seed: 'daily-x', kind: 'daily' },
+        );
+      const state = useDrillStore.getState();
+      expect(state.index).toBe(3);
+      expect(state.answers).toHaveLength(3);
+      expect(state.combo).toBe(3);
+      expect(state.total).toBe(10);
+    });
+  });
+
   describe('mixed review', () => {
     it('opens one session per mode and records each answer under its own mode', async () => {
       const store = getDataStore();

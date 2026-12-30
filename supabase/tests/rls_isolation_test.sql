@@ -91,16 +91,16 @@ values
 
 insert into public.streaks (user_id, current, best, last_active_date)
 values
-  (:'alice', 3, 7, current_date),
-  (:'bob', 11, 11, current_date);
+  (:'alice', 3, 7, (now() at time zone 'utc')::date),
+  (:'bob', 11, 11, (now() at time zone 'utc')::date);
 
 insert into public.daily_challenges (date, mode, level, seed)
-values (current_date, 'scaleDegrees', 3, 'daily-seed');
+values ((now() at time zone 'utc')::date, 'scaleDegrees', 3, 'daily-seed');
 
 insert into public.daily_results (date, user_id, score, accuracy, median_ms)
 values
-  (current_date, :'alice', 820, 0.9000, 1500),
-  (current_date, :'bob', 910, 1.0000, 1100);
+  ((now() at time zone 'utc')::date, :'alice', 820, 0.9000, 1500),
+  ((now() at time zone 'utc')::date, :'bob', 910, 1.0000, 1100);
 
 -- Bob challenged Alice and she has played it. That pairing is what exercises
 -- the two policies that used to recurse into each other: Alice must be able to
@@ -243,7 +243,7 @@ end $$;
 do $$
 begin
   insert into public.daily_challenges (date, mode, level, seed)
-  values (current_date + 1, 'chords', 1, 'forged');
+  values ((now() at time zone 'utc')::date + 1, 'chords', 1, 'forged');
   insert into _probe (label, err) values ('write_daily_challenge', 'ALLOWED');
 exception when others then
   insert into _probe (label, err) values ('write_daily_challenge', sqlstate);
@@ -262,7 +262,7 @@ end $$;
 do $$
 begin
   insert into public.daily_results (date, user_id, score, accuracy, median_ms)
-  values (current_date, '22222222-2222-2222-2222-222222222222', 9999, 1.0, 1);
+  values ((now() at time zone 'utc')::date, '22222222-2222-2222-2222-222222222222', 9999, 1.0, 1);
   insert into _probe (label, err) values ('forge_daily_result_as_bob', 'ALLOWED');
 exception when others then
   insert into _probe (label, err) values ('forge_daily_result_as_bob', sqlstate);
@@ -271,6 +271,70 @@ end $$;
 -- UPDATE and DELETE against rows a policy hides do not raise — they match
 -- nothing — so these assert a row count. A data-modifying statement cannot sit
 -- in a subquery, hence the CTEs.
+do $$
+begin
+  insert into public.daily_challenges (date, mode, level, seed)
+  values ((now() at time zone 'utc')::date, 'chords', 1, 'forged')
+  on conflict (date) do update set seed = 'forged';
+  insert into _probe (label, err) values ('overwrite_daily_challenge', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('overwrite_daily_challenge', sqlstate);
+end $$;
+
+-- Her own id, today's date, a perfect score. Phase 4 allowed this insert;
+-- since Phase 6 only the server can write a daily result.
+do $$
+begin
+  insert into public.daily_results (date, user_id, score, accuracy, median_ms)
+  values ((now() at time zone 'utc')::date, '11111111-1111-1111-1111-111111111111', 1000, 1.0, 500);
+  insert into _probe (label, err) values ('post_own_daily_score', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('post_own_daily_score', sqlstate);
+end $$;
+
+do $$
+begin
+  update public.daily_results set score = 1000
+  where user_id = '11111111-1111-1111-1111-111111111111';
+  insert into _probe (label, err) values ('raise_own_daily_score', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('raise_own_daily_score', sqlstate);
+end $$;
+
+do $$
+begin
+  delete from public.daily_results
+  where user_id = '11111111-1111-1111-1111-111111111111';
+  insert into _probe (label, err) values ('delete_own_daily_result', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('delete_own_daily_result', sqlstate);
+end $$;
+
+do $$
+begin
+  update public.sessions set score = 1000
+  where user_id = '11111111-1111-1111-1111-111111111111';
+  insert into _probe (label, err) values ('set_own_session_score', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('set_own_session_score', sqlstate);
+end $$;
+
+-- Finishing a session normally must still work under the restrictive policy.
+with touched as (
+  update public.sessions set accuracy = 0.9, ended_at = now()
+  where user_id = '11111111-1111-1111-1111-111111111111'
+  returning 1
+)
+insert into _probe (label, n) select 'finish_own_session', count(*) from touched;
+
+-- Alice scored 820 to Bob's 910, so she is second of two, and learns nothing else.
+insert into _probe (label, n)
+  select 'standing_rank', rank from public.daily_standing((now() at time zone 'utc')::date)
+  union all
+  select 'standing_players', players from public.daily_standing((now() at time zone 'utc')::date)
+  union all
+  select 'standing_rows', count(*) from public.daily_standing((now() at time zone 'utc')::date);
+
 with touched as (
   update public.answers set correct = true
   where id = 'aaaaaaaa-0000-0000-0000-000000000002'
@@ -348,6 +412,19 @@ exception when others then
   insert into _probe (label, err) values ('anon_claim_username', sqlstate);
 end $$;
 
+-- Signed-out visitors can start the day's challenge, which returns the row that
+-- already exists rather than making another. They have no standing to read.
+insert into _probe (label, err)
+  select 'anon_ensure_daily', seed from public.ensure_daily_challenge();
+
+do $$
+begin
+  perform public.daily_standing((now() at time zone 'utc')::date);
+  insert into _probe (label, err) values ('anon_daily_standing', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('anon_daily_standing', sqlstate);
+end $$;
+
 do $$
 begin
   perform public.delete_account();
@@ -404,6 +481,26 @@ select is(_e('forge_friendship_as_bob'), '42501',
   'Alice cannot accept a friendship on Bob''s behalf by inserting his row');
 select is(_e('forge_daily_result_as_bob'), '42501',
   'Alice cannot post a daily score under Bob''s user id');
+
+select is(_e('overwrite_daily_challenge'), '42501',
+  'a client cannot replace today''s challenge');
+select is(_e('post_own_daily_score'), '42501',
+  'Alice cannot post her own daily score directly: only the server can');
+select is(_e('raise_own_daily_score'), '42501',
+  'Alice cannot change a posted score');
+select is(_e('delete_own_daily_result'), '42501',
+  'Alice cannot delete her result to play again');
+select is(_e('set_own_session_score'), '42501',
+  'Alice cannot give a session a score');
+select is(_n('finish_own_session'), 1::bigint,
+  'Alice can still finish her own session');
+select is(_n('standing_rank'), 2::bigint, 'daily_standing ranks Alice second');
+select is(_n('standing_players'), 2::bigint, 'daily_standing counts both players');
+select is(_n('standing_rows'), 1::bigint, 'daily_standing returns only the caller''s row');
+select is(_e('anon_ensure_daily'), 'daily-seed',
+  'ensure_daily_challenge returns the existing row, to signed-out visitors too');
+select is(_e('anon_daily_standing'), '42501',
+  'daily_standing is not executable without a session');
 
 select is(_n('update_own_answer_rows'), 0::bigint,
   'answers are append-only: an UPDATE matches nothing, even for their owner');

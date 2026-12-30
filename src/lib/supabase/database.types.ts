@@ -191,6 +191,7 @@ export type Database = {
       daily_results: {
         Row: {
           accuracy: number;
+          answers: Json;
           created_at: string;
           date: string;
           median_ms: number;
@@ -200,6 +201,7 @@ export type Database = {
         };
         Insert: {
           accuracy: number;
+          answers?: Json;
           created_at?: string;
           date: string;
           median_ms: number;
@@ -209,6 +211,7 @@ export type Database = {
         };
         Update: {
           accuracy?: number;
+          answers?: Json;
           created_at?: string;
           date?: string;
           median_ms?: number;
@@ -479,7 +482,38 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      daily_challenge_spec: {
+        Args: { day: string };
+        Returns: Record<string, unknown>;
+      };
+      daily_standing: {
+        Args: { day: string };
+        Returns: {
+          accuracy: number;
+          median_ms: number;
+          players: number;
+          rank: number;
+          score: number;
+        }[];
+      };
       delete_account: { Args: never; Returns: undefined };
+      ensure_daily_challenge: {
+        Args: never;
+        Returns: {
+          created_at: string;
+          date: string;
+          level: number;
+          mode: Database['public']['Enums']['mode_id'];
+          question_count: number;
+          seed: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'daily_challenges';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       has_challenge_result: { Args: { challenge: string }; Returns: boolean };
       is_challenge_creator: { Args: { challenge: string }; Returns: boolean };
       username_available: { Args: { candidate: string }; Returns: boolean };
