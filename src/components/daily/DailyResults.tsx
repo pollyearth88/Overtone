@@ -20,6 +20,7 @@ import {
 import { scoreAttempt, type AttemptScore } from '@/lib/ranked/score';
 import { shareText } from '@/lib/daily/share';
 import { getMode } from '@/lib/modes/registry';
+import { shareOrCopy } from '@/lib/share';
 
 type Posting = 'idle' | 'posting' | PostOutcome['kind'];
 
@@ -97,16 +98,8 @@ export function DailyResults({
       rank: standing,
       url: `${window.location.origin}/daily`,
     });
-    try {
-      if (navigator.share) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setShared('copied');
-      }
-    } catch (cause) {
-      // Closing the share sheet is not a failure.
-      if (!(cause instanceof DOMException && cause.name === 'AbortError')) setShared('failed');
-    }
+    const outcome = await shareOrCopy({ text });
+    if (outcome === 'copied' || outcome === 'failed') setShared(outcome);
   };
 
   return (

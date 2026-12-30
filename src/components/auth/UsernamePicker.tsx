@@ -128,7 +128,7 @@ export function UsernamePicker({ next = '/' }: { next?: string }) {
         setError(rpcError.message);
         setClaiming(false);
         // Record the refusal against this exact name, so the field shows
-        // "taken" until it is edited.
+        // as unavailable until it is edited.
         setVerdict({ name: normalised, free: false });
         return;
       }
@@ -204,7 +204,7 @@ export function UsernamePicker({ next = '/' }: { next?: string }) {
               </span>
             ) : availability.kind === 'taken' ? (
               <span className="text-danger inline-flex items-center gap-1.5">
-                <XIcon className="size-3.5" aria-hidden="true" />@{normalised} is taken
+                <XIcon className="size-3.5" aria-hidden="true" />@{normalised} isn’t available
               </span>
             ) : null}
           </p>

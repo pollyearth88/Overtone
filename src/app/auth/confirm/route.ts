@@ -14,10 +14,11 @@
  * Server Components, Route Handlers and the middleware.
  */
 
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
 
-import { originFrom, safeNextPath, signInWithError } from '@/lib/auth/redirects';
+import { NEXT_COOKIE, originFrom, safeNextPath, signInWithError } from '@/lib/auth/redirects';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /**
@@ -39,7 +40,10 @@ function parseType(value: string | null): EmailOtpType | null {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const origin = originFrom(request);
-  const next = safeNextPath(url.searchParams.get('next'));
+  // See `NEXT_COOKIE`: the link has no room for a destination of its own.
+  const next = safeNextPath(
+    url.searchParams.get('next') ?? (await cookies()).get(NEXT_COOKIE)?.value,
+  );
 
   const tokenHash = url.searchParams.get('token_hash');
   const type = parseType(url.searchParams.get('type'));
@@ -66,5 +70,7 @@ export async function GET(request: Request) {
     );
   }
 
-  return NextResponse.redirect(new URL(next, origin));
+  const response = NextResponse.redirect(new URL(next, origin));
+  response.cookies.set(NEXT_COOKIE, '', { path: '/auth', maxAge: 0 });
+  return response;
 }

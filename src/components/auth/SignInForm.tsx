@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { CheckIcon } from '@/components/ui/icons';
-import { DEFAULT_SIGNED_IN_PATH, safeNextPath } from '@/lib/auth/redirects';
+import { DEFAULT_SIGNED_IN_PATH, nextCookie, safeNextPath } from '@/lib/auth/redirects';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 
@@ -98,11 +98,8 @@ export function SignInForm({ next: requestedNext, error: initialError }: SignInF
    * template appends `?token_hash=…`, and a `next` here would make that a
    * second `?`.
    *
-   * So a magic link always lands on the default page rather than on whatever
-   * the user was heading for. That is the normal trade for email sign-in — the
-   * link is often opened in a different browser than it was requested from, so
-   * a carried-over destination is only sometimes meaningful anyway. OAuth
-   * keeps `next`, because that round trip stays in one browser.
+   * The destination goes in a cookie instead, which `/auth/confirm` reads. A
+   * link opened in a different browser has no cookie and lands on Home.
    */
   const magicLinkUrl = () => new URL('/auth/confirm', window.location.origin).toString();
 
@@ -119,6 +116,7 @@ export function SignInForm({ next: requestedNext, error: initialError }: SignInF
     if (!supabase) return;
 
     setState({ kind: 'sending' });
+    document.cookie = nextCookie(next, window.location.protocol === 'https:');
 
     const { error } = await supabase.auth.signInWithOtp({
       email: address,

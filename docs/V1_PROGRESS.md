@@ -13,7 +13,7 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 
 - [x] 1. Close the write gaps
 - [x] 2. Fixed question sets shared by daily and challenges
-- [ ] 3. Creating a challenge
+- [ ] 3. Creating a challenge (server done, screens next)
 - [ ] 4. Playing a challenge
 - [ ] 5. Results and rematch
 - [ ] 6. Friends

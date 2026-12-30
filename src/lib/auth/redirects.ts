@@ -23,7 +23,35 @@ export function safeNextPath(requested: string | null | undefined): string {
   if (!requested) return DEFAULT_SIGNED_IN_PATH;
   if (!requested.startsWith('/')) return DEFAULT_SIGNED_IN_PATH;
   if (requested.startsWith('//') || requested.startsWith('/\\')) return DEFAULT_SIGNED_IN_PATH;
+  // Browsers drop tabs and newlines from a URL before reading it, so `/<tab>/evil`
+  // gets past the checks above. Resolving it settles the question.
+  const base = 'https://overtone.invalid';
+  if (!URL.canParse(requested, base) || new URL(requested, base).origin !== base) {
+    return DEFAULT_SIGNED_IN_PATH;
+  }
   return requested;
+}
+
+/**
+ * Where a magic link should land, kept in a cookie because the link itself has
+ * no room for it: the email template appends `?token_hash=` to a bare URL.
+ *
+ * Works when the link is opened in the browser that asked for it. In another
+ * one there is no cookie, and the user lands on Home.
+ */
+export const NEXT_COOKIE = 'overtone-next';
+
+/** The `document.cookie` string that remembers `next`, or forgets the last one. */
+export function nextCookie(next: string, secure: boolean): string {
+  const keep = next !== DEFAULT_SIGNED_IN_PATH;
+  return [
+    `${NEXT_COOKIE}=${keep ? encodeURIComponent(next) : ''}`,
+    'Path=/auth',
+    // As long as the link lasts.
+    `Max-Age=${keep ? 3600 : 0}`,
+    'SameSite=Lax',
+    ...(secure ? ['Secure'] : []),
+  ].join('; ');
 }
 
 /**

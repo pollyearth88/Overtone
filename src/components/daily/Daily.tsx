@@ -1,65 +1,29 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useAuth } from '@/components/auth/AuthProvider';
-import { DrillBody, useDrillKeyboard } from '@/components/drill/Drill';
+import { DrillBody } from '@/components/drill/Drill';
+import { useFixedAttempt } from '@/components/drill/useFixedAttempt';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DailyResults } from './DailyResults';
 import { isFinished, newAttempt, saveAttempt, type DailyAttempt } from '@/lib/daily/attempt';
-import { dailyQuestions, type DailyChallenge } from '@/lib/daily/challenge';
+import type { DailyChallenge } from '@/lib/daily/challenge';
 import { useDaily } from '@/lib/daily/useDaily';
 import { getMode } from '@/lib/modes/registry';
-import { useDrillStore } from '@/lib/session/drillStore';
+
+/** Outside the component, so it stays the same function between renders. */
+const save = (_: DailyChallenge, attempt: DailyAttempt) => saveAttempt(attempt);
 
 /** The daily challenge: an intro, the ordinary drill, then the result. */
 export function Daily() {
   const router = useRouter();
   const { userId } = useAuth();
   const daily = useDaily();
-  /** Set while playing, and afterwards so midnight can't swap the result out. */
-  const [playing, setPlaying] = useState<{
-    challenge: DailyChallenge;
-    attempt: DailyAttempt;
-  } | null>(null);
-  const [shake, setShake] = useState<{ id: string | null; nonce: number }>({ id: null, nonce: 0 });
-  const startWith = useDrillStore((state) => state.startWith);
-  const reset = useDrillStore((state) => state.reset);
-
-  useEffect(() => () => reset(), [reset]);
-  useDrillKeyboard(setShake);
-
-  const begin = useCallback(
-    async (challenge: DailyChallenge, saved: DailyAttempt | null) => {
-      const attempt = saved ?? newAttempt(challenge, userId);
-      saveAttempt(attempt);
-      setPlaying({ challenge, attempt });
-      await startWith(
-        { questions: dailyQuestions(challenge), progressByMode: {}, resume: attempt.results },
-        {
-          mode: challenge.mode,
-          level: challenge.level,
-          seed: challenge.seed,
-          kind: 'daily',
-        },
-      );
-    },
-    [startWith, userId],
-  );
-
-  // Save after every answer, before the feedback has finished playing.
-  useEffect(() => {
-    if (!playing) return;
-    return useDrillStore.subscribe((state, previous) => {
-      if (state.kind !== 'daily' || state.results === previous.results) return;
-      if (state.results.length <= playing.attempt.results.length) return;
-      const attempt = { ...playing.attempt, results: [...state.results] };
-      saveAttempt(attempt);
-      setPlaying({ challenge: playing.challenge, attempt });
-    });
-  }, [playing]);
+  // Kept on screen once finished, so midnight can't swap the result out.
+  const { playing, begin, reset, drillProps } = useFixedAttempt('daily', save);
 
   const close = () => {
     reset();
@@ -68,8 +32,8 @@ export function Daily() {
 
   const results = useMemo(
     () =>
-      playing && isFinished(playing.attempt, playing.challenge) ? (
-        <DailyResults challenge={playing.challenge} attempt={playing.attempt} standing={null} />
+      playing && isFinished(playing.attempt, playing.set) ? (
+        <DailyResults challenge={playing.set} attempt={playing.attempt} standing={null} />
       ) : (
         <main id="main" />
       ),
@@ -79,15 +43,11 @@ export function Daily() {
   if (playing) {
     return (
       <DrillBody
+        {...drillProps}
         title="Daily challenge"
-        level={playing.challenge.level}
-        kind="daily"
-        maxLevel={null}
+        level={playing.set.level}
         summary={results}
-        shake={shake}
-        setShake={setShake}
         onClose={close}
-        onRestart={() => void begin(playing.challenge, playing.attempt)}
       />
     );
   }
@@ -141,7 +101,11 @@ export function Daily() {
         {userId === null ? ' You can play now and sign in afterwards to post your score.' : ''}
       </p>
       <div className="mt-auto flex flex-col gap-2 pb-2">
-        <Button fullWidth size="lg" onClick={() => void begin(challenge, attempt)}>
+        <Button
+          fullWidth
+          size="lg"
+          onClick={() => void begin(challenge, attempt ?? newAttempt(challenge, userId))}
+        >
           {answered > 0 ? `Continue from question ${answered + 1}` : 'Start'}
         </Button>
         <Button fullWidth variant="ghost" onClick={close}>

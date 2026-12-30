@@ -9,7 +9,13 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_SIGNED_IN_PATH, originFrom, safeNextPath, signInWithError } from './redirects';
+import {
+  DEFAULT_SIGNED_IN_PATH,
+  nextCookie,
+  originFrom,
+  safeNextPath,
+  signInWithError,
+} from './redirects';
 
 describe('safeNextPath', () => {
   it('passes through a same-origin path', () => {
@@ -103,5 +109,26 @@ describe('signInWithError', () => {
   it('omits a destination that is only the default', () => {
     const url = new URL(signInWithError('https://overtone.app', 'Nope', '/'));
     expect(url.searchParams.has('next')).toBe(false);
+  });
+});
+
+describe('safeNextPath, against what a browser strips', () => {
+  it.each(['/\t/evil.example', '/\n/evil.example', '/\r\n/evil.example', '/\t\\evil.example'])(
+    'refuses %j',
+    (path) => {
+      expect(safeNextPath(path)).toBe(DEFAULT_SIGNED_IN_PATH);
+    },
+  );
+});
+
+describe('nextCookie', () => {
+  it('remembers a destination for as long as the link lasts', () => {
+    expect(nextCookie('/challenge/abc?x=1', true)).toBe(
+      'overtone-next=%2Fchallenge%2Fabc%3Fx%3D1; Path=/auth; Max-Age=3600; SameSite=Lax; Secure',
+    );
+  });
+
+  it('forgets an earlier one when there is nowhere to go back to', () => {
+    expect(nextCookie('/', false)).toContain('Max-Age=0');
   });
 });

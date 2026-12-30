@@ -645,8 +645,8 @@ describe('the drill session', () => {
     });
   });
 
-  describe('the daily challenge', () => {
-    async function startDaily() {
+  describe.each(['daily', 'challenge'] as const)('a timed %s set', (kind) => {
+    async function startSet() {
       const { dailyQuestions } = await import('../daily/challenge');
       const questions = dailyQuestions({
         date: '2026-12-29',
@@ -659,14 +659,14 @@ describe('the drill session', () => {
         .getState()
         .startWith(
           { questions, progressByMode: {} },
-          { mode: 'intervals', level: 2, seed: 'daily-x', kind: 'daily' },
+          { mode: 'intervals', level: 2, seed: 'daily-x', kind },
         );
       return questions;
     }
 
     it('takes no answer until the last note has sounded, then times from the first', async () => {
       const { minimumResponseMs } = await import('../ranked/timing');
-      const questions = await startDaily();
+      const questions = await startSet();
       const floor = minimumResponseMs(questions[0]!);
 
       vi.useFakeTimers();
@@ -694,7 +694,7 @@ describe('the drill session', () => {
 
     it('leaves levels and review alone, and saves the outcome', async () => {
       const store = getDataStore();
-      await startDaily();
+      await startSet();
       const sessionId = useDrillStore.getState().sessionId!;
       for (let i = 0; i < 10; i += 1) {
         await useDrillStore.getState().playQuestion();
@@ -705,12 +705,13 @@ describe('the drill session', () => {
       expect(useDrillStore.getState().phase).toBe('summary');
       expect(await store.getSkillProgress('intervals')).toBeNull();
       expect(await store.getItemStats('intervals')).toEqual([]);
-      expect(await store.getSession(sessionId)).toMatchObject({ kind: 'daily', accuracy: 1 });
-      expect(await store.listActiveDays()).toHaveLength(1);
+      expect(await store.getSession(sessionId)).toMatchObject({ kind, accuracy: 1 });
+      // Only the daily counts toward a streak; a friend challenge can be made any time.
+      expect(await store.listActiveDays()).toHaveLength(kind === 'daily' ? 1 : 0);
     });
 
     it('picks up where an interrupted attempt stopped', async () => {
-      const questions = await startDaily();
+      const questions = await startSet();
       for (let i = 0; i < 3; i += 1) {
         await useDrillStore.getState().playQuestion();
         await useDrillStore.getState().answer(questions[i]!.correctChoiceId);
@@ -723,7 +724,7 @@ describe('the drill session', () => {
         .getState()
         .startWith(
           { questions, progressByMode: {}, resume: saved },
-          { mode: 'intervals', level: 2, seed: 'daily-x', kind: 'daily' },
+          { mode: 'intervals', level: 2, seed: 'daily-x', kind },
         );
       const state = useDrillStore.getState();
       expect(state.index).toBe(3);

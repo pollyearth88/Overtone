@@ -1,0 +1,56 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+
+import { useAuth } from '@/components/auth/AuthProvider';
+import { Card } from '@/components/ui/Card';
+
+/**
+ * Renders its children once there is a signed-in person with a username, which
+ * everything social needs. `UsernameGate` handles someone without one.
+ */
+export function SocialGate({
+  children,
+  why,
+  next,
+}: {
+  children: ReactNode;
+  /** One sentence: what signing in gets you here. */
+  why: string;
+  /** Where to come back to after signing in. */
+  next: string;
+}) {
+  const { status, ready } = useAuth();
+
+  if (ready) return <>{children}</>;
+
+  if (status === 'signedOut') {
+    return (
+      <Card>
+        <p className="text-sm">{why}</p>
+        <Link
+          href={`/auth/sign-in?next=${encodeURIComponent(next)}`}
+          className="bg-primary text-primary-fg rounded-control mt-3 flex min-h-11 items-center justify-center px-4 font-medium"
+        >
+          Sign in
+        </Link>
+      </Card>
+    );
+  }
+
+  if (status === 'unconfigured') {
+    return (
+      <Card>
+        <p className="text-sm">Accounts aren’t set up in this build, so this isn’t available.</p>
+      </Card>
+    );
+  }
+
+  return (
+    <div
+      className="border-border bg-surface rounded-card min-h-20 animate-pulse border motion-reduce:animate-none"
+      aria-hidden="true"
+    />
+  );
+}
