@@ -82,8 +82,9 @@ export async function sendFriendRequest(username: string): Promise<FriendRequest
   ) as FriendRequestOutcome;
 }
 
-export async function respondToRequest(username: string, accept: boolean): Promise<void> {
-  answer(await client().rpc('respond_to_friend_request', { requester: username, accept }));
+/** False when the request is no longer there: they took it back. */
+export async function respondToRequest(username: string, accept: boolean): Promise<boolean> {
+  return answer(await client().rpc('respond_to_friend_request', { requester: username, accept }));
 }
 
 /** Ends a friendship, or takes back a request. */
