@@ -14,9 +14,9 @@
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
 
 import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Card } from '@/components/ui/Card';
 import { CheckIcon } from '@/components/ui/icons';
 import { DEFAULT_SIGNED_IN_PATH, nextCookie, safeNextPath } from '@/lib/auth/redirects';
@@ -79,9 +79,9 @@ export function SignInForm({ next: requestedNext, error: initialError }: SignInF
         <p className="text-muted mt-3 font-mono text-xs">
           Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local.
         </p>
-        <Link href="/" className="mt-4 inline-block">
-          <Button variant="outline">Keep practising</Button>
-        </Link>
+        <ButtonLink href="/" variant="outline" className="inline- mt-4">
+          Keep practising
+        </ButtonLink>
       </Card>
     );
   }
@@ -163,7 +163,10 @@ export function SignInForm({ next: requestedNext, error: initialError }: SignInF
             <CheckIcon className="size-5" />
           </span>
           <div className="min-w-0">
-            <h2 className="font-medium">Check your email</h2>
+            {/* The form went, and focus with it. This says what happened. */}
+            <h2 ref={(node) => node?.focus()} tabIndex={-1} className="font-medium outline-none">
+              Check your email
+            </h2>
             <p className="text-muted mt-1 text-sm">
               We sent a sign-in link to <span className="text-text font-mono">{state.email}</span>.
               It works once and expires in an hour.

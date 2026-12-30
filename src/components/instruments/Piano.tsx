@@ -35,6 +35,8 @@ export interface PianoProps {
   keyLabel?: (midi: number) => string | null;
   /** Correct/wrong marks after an answer. */
   marks?: readonly PianoMark[];
+  /** Keys whose answer isn't available yet: dimmed, and said in the key's name. */
+  isLocked?: (midi: number) => boolean;
   disabled?: boolean;
 }
 
@@ -109,6 +111,7 @@ export function Piano({
   onKeyPress,
   keyLabel,
   marks = [],
+  isLocked,
   disabled = false,
 }: PianoProps) {
   const low = midiOf(from);
@@ -184,6 +187,7 @@ export function Piano({
     const isLit = lit.has(key.midi);
     const mark = marked.get(key.midi);
     const text = keyLabel?.(key.midi) ?? null;
+    const locked = isLocked?.(key.midi) ?? false;
     const shape = key.black ? (
       <rect
         x={key.x}
@@ -213,6 +217,7 @@ export function Piano({
           labelFill(key, isLit, mark),
           'pointer-events-none font-mono font-medium',
           key.black ? 'text-[8px]' : 'text-[9px]',
+          locked && mark === undefined && 'opacity-35',
         )}
       >
         {text}
@@ -238,7 +243,7 @@ export function Piano({
         }}
         role="button"
         tabIndex={key.midi === focusMidi ? 0 : -1}
-        aria-label={text ? `${name}, ${text}` : name}
+        aria-label={[name, text, locked ? 'locked' : null].filter(Boolean).join(', ')}
         aria-disabled={disabled || undefined}
         onClick={() => {
           setFocusMidi(key.midi);

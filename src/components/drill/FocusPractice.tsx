@@ -46,6 +46,7 @@ export function FocusPractice({ mode, items }: { mode: ModeId; items: string }) 
   const [nothing, setNothing] = useState(false);
   const startWith = useDrillStore((state) => state.startWith);
   const reset = useDrillStore((state) => state.reset);
+  const fail = useDrillStore((state) => state.fail);
 
   const begin = useCallback(async () => {
     const seed = freshSeed();
@@ -61,16 +62,17 @@ export function FocusPractice({ mode, items }: { mode: ModeId; items: string }) 
     setLevel(prepared.level);
     await startWith(prepared, { mode, seed, level: prepared.level });
   }, [items, mode, startWith]);
+  const start = useCallback(() => void begin().catch(fail), [begin, fail]);
 
   useEffect(() => {
     if (!storeReady) return;
     // Deferred so StrictMode's extra mount starts one session, not two.
-    const timer = setTimeout(() => void begin(), 0);
+    const timer = setTimeout(start, 0);
     return () => {
       clearTimeout(timer);
       reset();
     };
-  }, [begin, reset, storeReady]);
+  }, [start, reset, storeReady]);
 
   useDrillKeyboard(setShake);
 
@@ -88,7 +90,8 @@ export function FocusPractice({ mode, items }: { mode: ModeId; items: string }) 
         reset();
         router.push('/stats');
       }}
-      onRestart={() => void begin()}
+      onRestart={start}
+      back={{ href: '/stats', label: 'Back to Stats' }}
     />
   );
 }

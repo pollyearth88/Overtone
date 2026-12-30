@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Card } from '@/components/ui/Card';
 import { LoadError } from '@/components/ui/LoadError';
 import { Chip } from '@/components/ui/Chip';
@@ -52,7 +53,7 @@ function ModeCard({ skill }: { skill: SkillView }) {
 
       <div className="mt-3 flex gap-2">
         <Link href={`${drill}&kind=practice`} className="flex-1">
-          <Button fullWidth aria-label={`Practise ${skill.name}, ${length.practice} questions`}>
+          <Button fullWidth aria-label={`Practice ${skill.name}, ${length.practice} questions`}>
             <PlayIcon className="size-4" /> Practice
           </Button>
         </Link>
@@ -60,7 +61,7 @@ function ModeCard({ skill }: { skill: SkillView }) {
           <Button
             fullWidth
             variant="outline"
-            aria-label={`${skill.name} level test, ${length.test} questions, no feedback`}
+            aria-label={`Level test for ${skill.name}, ${length.test} questions, no feedback`}
           >
             <TargetIcon className="size-4" /> Level test
           </Button>
@@ -121,16 +122,15 @@ export function PracticeOptions() {
             : 'Nothing is due right now, so it mixes everything you have unlocked.'}{' '}
           {reviewing.map((skill) => skill.name).join(' · ')}
         </p>
-        <Link href="/drill/mixed" className="mt-4 block">
-          <Button
-            fullWidth
-            size="lg"
-            variant="outline"
-            className="bg-primary-fg text-primary border-primary-fg"
-          >
-            <PlayIcon className="size-4" /> Start mixed review
-          </Button>
-        </Link>
+        <ButtonLink
+          href="/drill/mixed"
+          fullWidth
+          size="lg"
+          variant="outline"
+          className="bg-primary-fg text-primary border-primary-fg mt-4"
+        >
+          <PlayIcon className="size-4" /> Start mixed review
+        </ButtonLink>
       </Card>
 
       {skills.map((skill) => (

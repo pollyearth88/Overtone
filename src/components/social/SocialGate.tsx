@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { OfflineCard } from '@/components/offline/OfflineCard';
 import { Card } from '@/components/ui/Card';
+import { LoadError } from '@/components/ui/LoadError';
 import { useOnline } from '@/lib/offline/useOnline';
 
 /**
@@ -23,7 +24,7 @@ export function SocialGate({
   /** Where to come back to after signing in. */
   next: string;
 }) {
-  const { status, ready } = useAuth();
+  const { status, ready, profileFailed, refreshProfile } = useAuth();
   const online = useOnline();
 
   if (!online) {
@@ -48,6 +49,12 @@ export function SocialGate({
           Sign in
         </Link>
       </Card>
+    );
+  }
+
+  if (profileFailed) {
+    return (
+      <LoadError what="Your account" onRetry={() => void refreshProfile().catch(() => undefined)} />
     );
   }
 

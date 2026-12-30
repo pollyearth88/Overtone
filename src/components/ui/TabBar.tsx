@@ -15,6 +15,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
+      data-tab-bar
       className="bg-surface/95 border-border fixed inset-x-0 bottom-0 z-20 border-t backdrop-blur-sm lg:hidden"
     >
       <ul className="mx-auto flex w-full max-w-[480px] items-stretch pb-[env(safe-area-inset-bottom)]">

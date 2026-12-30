@@ -13,7 +13,7 @@
  *    somebody's practice history every time they signed in.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const kv = new Map<string, unknown>();
 
@@ -39,6 +39,9 @@ const {
   mergeItemStat,
   mergeLocalIntoAccount,
   mergeSkillProgress,
+  hasUnclaimedPractice,
+  markMergeOffered,
+  markSignedOut,
 } = await import('./merge');
 
 import type { AnswerRecord, ItemStat, NewAnswer, SessionRecord, SkillProgress } from './types';
@@ -586,5 +589,41 @@ describe('streak days', () => {
     await mergeLocalIntoAccount({ local, remote });
     await mergeLocalIntoAccount({ local, remote });
     expect(state.activeDays).toEqual(['2026-12-27', '2026-12-28', '2026-12-29']);
+  });
+});
+
+describe('hasUnclaimedPractice', () => {
+  const stored = new Map<string, string>();
+  const snapshot = (startedAt: string) =>
+    ({
+      sessions: [{ startedAt }],
+      answers: [],
+      itemStats: [],
+      progress: [],
+      activeDays: [],
+    }) as unknown as Parameters<typeof hasUnclaimedPractice>[1];
+
+  beforeEach(() => {
+    stored.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => void stored.set(key, value),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('offers what was practised before the first sign-in', () => {
+    expect(hasUnclaimedPractice('me', snapshot('2026-12-01T00:00:00.000Z'))).toBe(true);
+  });
+
+  it('never offers people their own synced practice', () => {
+    markMergeOffered('me');
+    expect(hasUnclaimedPractice('me', snapshot('2099-01-01T00:00:00.000Z'))).toBe(false);
+  });
+
+  it('offers what was practised after signing out, and only that', () => {
+    markSignedOut('me');
+    expect(hasUnclaimedPractice('me', snapshot('2026-01-01T00:00:00.000Z'))).toBe(false);
+    expect(hasUnclaimedPractice('me', snapshot('2099-01-01T00:00:00.000Z'))).toBe(true);
   });
 });

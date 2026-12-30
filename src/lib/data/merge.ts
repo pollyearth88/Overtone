@@ -338,17 +338,6 @@ export async function mergeLocalIntoAccount({
  */
 const MERGE_KEY_PREFIX = 'overtone:merged:';
 
-export function hasOfferedMerge(userId: string): boolean {
-  if (typeof localStorage === 'undefined') return false;
-  try {
-    return localStorage.getItem(`${MERGE_KEY_PREFIX}${userId}`) !== null;
-  } catch {
-    // Storage blocked. Offering again is the safe failure: declining costs a
-    // tap, whereas never offering would lose the local progress silently.
-    return false;
-  }
-}
-
 export function markMergeOffered(userId: string): void {
   if (typeof localStorage === 'undefined') return;
   try {
@@ -356,4 +345,37 @@ export function markMergeOffered(userId: string): void {
   } catch {
     // See above.
   }
+}
+
+/**
+ * Notes the moment of signing out. What's practised on this device after it
+ * belongs to nobody yet, so signing back in should offer it.
+ */
+export function markSignedOut(userId: string): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(`${MERGE_KEY_PREFIX}${userId}`, `out ${new Date().toISOString()}`);
+  } catch {
+    // See above.
+  }
+}
+
+/**
+ * Whether this device holds practice that isn't this user's yet.
+ *
+ * Not simply "anything stored here": the store is also the offline copy of the
+ * account itself, which would mean offering people their own progress.
+ */
+export function hasUnclaimedPractice(userId: string, snapshot: LocalSnapshot): boolean {
+  if (isSnapshotEmpty(snapshot)) return false;
+  let marker: string | null = null;
+  try {
+    marker = localStorage.getItem(`${MERGE_KEY_PREFIX}${userId}`);
+  } catch {
+    return true;
+  }
+  if (marker === null) return true;
+  if (!marker.startsWith('out ')) return false;
+  const since = marker.slice(4);
+  return snapshot.sessions.some((session) => session.startedAt > since);
 }

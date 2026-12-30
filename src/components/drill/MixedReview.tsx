@@ -28,6 +28,8 @@ export function MixedReview() {
   const startWith = useDrillStore((state) => state.startWith);
   const reset = useDrillStore((state) => state.reset);
 
+  const fail = useDrillStore((state) => state.fail);
+
   const begin = useCallback(async () => {
     const seed = freshSeed();
     const prepared = await prepareMixedReview(getDataStore(), seed, {
@@ -35,11 +37,12 @@ export function MixedReview() {
     });
     await startWith(prepared, { mode: 'mixed', seed });
   }, [startWith]);
+  const start = useCallback(() => void begin().catch(fail), [begin, fail]);
 
   useEffect(() => {
-    void begin();
+    start();
     return () => reset();
-  }, [begin, reset]);
+  }, [start, reset]);
 
   useDrillKeyboard(setShake);
 
@@ -55,7 +58,7 @@ export function MixedReview() {
         reset();
         router.push('/practice');
       }}
-      onRestart={() => void begin()}
+      onRestart={start}
     />
   );
 }

@@ -9,11 +9,10 @@
  * connection" is real information, not debug output.
  */
 
-import Link from 'next/link';
-
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Card } from '@/components/ui/Card';
 import { CheckIcon, ClockIcon } from '@/components/ui/icons';
 import { displayNameFor, initialsFor } from '@/lib/auth/types';
@@ -74,9 +73,9 @@ export function AccountSetting() {
           You are practising without an account. Progress is saved on this device only — signing in
           keeps it across devices and lets you play the daily challenge and challenge friends.
         </p>
-        <Link href="/auth/sign-in" className="mt-3.5 block">
-          <Button fullWidth>Sign in</Button>
-        </Link>
+        <ButtonLink href="/auth/sign-in" fullWidth className="mt-3.5">
+          Sign in
+        </ButtonLink>
       </Card>
     );
   }
@@ -89,7 +88,7 @@ export function AccountSetting() {
         <Avatar initials={initialsFor(profile)} label={displayNameFor(profile)} />
         <div className="min-w-0">
           <p className="truncate font-medium">
-            {profile?.username ? `@${profile.username}` : displayNameFor(profile)}
+            {profile?.username ? `@${profile.username}` : displayNameFor(profile, 'Your account')}
           </p>
           {/* The email is shown to its owner here and nowhere else — the spec's
               privacy rule is "usernames only, never emails" for anything other

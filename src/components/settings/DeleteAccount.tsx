@@ -20,7 +20,7 @@
  * point at someone else.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import Link from 'next/link';
@@ -45,6 +45,10 @@ function ConfirmField({
   value: string;
   onChange(next: string): void;
 }) {
+  const field = useRef<HTMLInputElement>(null);
+  // The button that opened this has gone, and focus with it.
+  useEffect(() => field.current?.focus(), []);
+
   return (
     <div className="mt-3">
       <label htmlFor={id} className="text-sm">
@@ -52,6 +56,7 @@ function ConfirmField({
       </label>
       <input
         id={id}
+        ref={field}
         type="text"
         autoCapitalize="none"
         autoCorrect="off"
@@ -82,6 +87,9 @@ export function DeleteAccount() {
   };
 
   const cancel = () => {
+    // Back to the button that opened it, once it's there again.
+    const opener = pending;
+    setTimeout(() => document.getElementById(`open-${opener}`)?.focus(), 0);
     setPending('none');
     setTyped('');
     setError(null);
@@ -188,7 +196,12 @@ export function DeleteAccount() {
             </div>
           </>
         ) : (
-          <Button variant="outline" className="mt-2.5" onClick={() => open('reset')}>
+          <Button
+            variant="outline"
+            className="mt-2.5"
+            id="open-reset"
+            onClick={() => open('reset')}
+          >
             Reset my progress
           </Button>
         )}
@@ -229,6 +242,7 @@ export function DeleteAccount() {
             <Button
               variant="outline"
               className="border-danger/40 text-danger mt-2.5"
+              id="open-delete"
               onClick={() => open('delete')}
             >
               Delete my account

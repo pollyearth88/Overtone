@@ -168,3 +168,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* A drill covers the tab bar, so it shouldn't be reachable by keyboard either. */
+body:has([data-focus-layer]) [data-tab-bar] {
+  visibility: hidden;
+}

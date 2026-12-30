@@ -82,6 +82,10 @@ export function ChordFlashcards() {
       const state = useFlashcardStore.getState();
       if (!state.card) return;
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      // A focused button or link answers these itself.
+      const onControl =
+        event.target instanceof Element && event.target.closest('a, button, summary');
+      if (onControl && (key === ' ' || key === 'Enter')) return;
 
       if (key === ' ') {
         event.preventDefault();

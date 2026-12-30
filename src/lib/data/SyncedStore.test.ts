@@ -472,6 +472,71 @@ describe('flush', () => {
   });
 });
 
+describe('a device that has only looked', () => {
+  const server: SkillProgress = {
+    mode: 'chords',
+    level: 4,
+    unlockedChoices: 6,
+    highestUnlockedLevel: 4,
+    masteredLevels: [1, 2, 3],
+    choicesUnlockedAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  };
+  const stat: ItemStat = {
+    mode: 'chords',
+    itemKey: 'chords:maj',
+    box: 4,
+    dueAt: '2027-01-05T00:00:00.000Z',
+    seen: 40,
+    correct: 36,
+    lastSeenAt: '2026-12-01T00:00:00.000Z',
+  };
+
+  it('knows the account’s levels and review items once offline', async () => {
+    const { store, state } = build();
+    state.progress = [server];
+    state.itemStats = [stat];
+    await store.getSkillProgress('chords');
+    await store.getItemStats('chords');
+    setOnLine(false);
+    expect(await store.getSkillProgress('chords')).toEqual(server);
+    expect(await store.getItemStats('chords')).toEqual([stat]);
+  });
+
+  it('can’t take levels away from the account, even if it never looked', async () => {
+    const { store, state } = build();
+    state.progress = [server];
+    state.itemStats = [stat];
+    setOnLine(false);
+    const later = '2026-12-30T00:00:00.000Z';
+    await store.saveSkillProgress({
+      ...server,
+      level: 1,
+      unlockedChoices: 2,
+      highestUnlockedLevel: 1,
+      masteredLevels: [],
+      updatedAt: later,
+    });
+    await store.saveItemStat({ ...stat, box: 1, seen: 1, correct: 0, lastSeenAt: later });
+    setOnLine(true);
+    await store.flush();
+    expect(state.progress).toMatchObject([
+      { level: 1, highestUnlockedLevel: 4, masteredLevels: [1, 2, 3] },
+    ]);
+    expect(state.itemStats).toMatchObject([{ box: 1, seen: 40, correct: 36 }]);
+  });
+
+  it('doesn’t let an old server copy overwrite practice still waiting to go', async () => {
+    const { store, local, state } = build();
+    state.progress = [server];
+    setOnLine(false);
+    await store.saveSkillProgress({ ...server, level: 5, updatedAt: '2026-12-30T00:00:00.000Z' });
+    setOnLine(true);
+    expect((await store.getSkillProgress('chords'))?.level).toBe(5);
+    expect((await local.getSkillProgress('chords'))?.level).toBe(5);
+  });
+});
+
 describe('while the session can’t be renewed', () => {
   it('queues without sending, spends no attempts, and sends once it can', async () => {
     const { remote, state } = fakeRemote();

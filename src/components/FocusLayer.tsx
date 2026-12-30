@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
  */
 export function FocusLayer({ children }: { children: ReactNode }) {
   return (
-    <div className="bg-bg fixed inset-0 z-40 overflow-y-auto lg:left-60">
+    <div data-focus-layer className="bg-bg fixed inset-0 z-40 overflow-y-auto lg:left-60">
       <div className="mx-auto w-full max-w-[480px] px-4 pt-3 pb-6 lg:max-w-[600px] lg:px-8 lg:pt-8 lg:has-[[data-wide]]:max-w-[1080px]">
         {children}
       </div>

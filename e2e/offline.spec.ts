@@ -154,6 +154,45 @@ test('signed-in practice done offline, after the session has expired, reaches th
     .toBe(1);
 });
 
+test('practising offline on a new phone keeps the account’s levels', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  const session = await createAccount(uniqueName('newphone'));
+  await sql(
+    `insert into public.skill_progress
+       (user_id, mode, level, unlocked_choices, highest_unlocked_level, mastered_levels, updated_at)
+     values ($1, 'chords', 4, '3', 4, '{1,2,3}', now() - interval '1 day')`,
+    [session.user.id],
+  );
+  await signInAs(context, session, baseURL!);
+  await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
+  await page.goto('/drill/chords?level=4');
+  await expect(page.getByRole('button', { name: 'Replay the chord' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await readyForOffline(page);
+  await context.setOffline(true);
+  await page.goto('/learn?mode=chords');
+  await expect(page.getByText(/^Level 4 · /)).toBeVisible();
+  // Not theirs to be asked about: they've only ever been signed in here.
+  await expect(page.getByText(/You practised here before signing in/)).toHaveCount(0);
+
+  await page.goto('/drill/chords?level=1');
+  await page.locator('.grid button:not([disabled])').first().click({ timeout: 30_000 });
+  await context.setOffline(false);
+  const row = () =>
+    sql<{ highest_unlocked_level: number; mastered_levels: number[]; level: number }>(
+      `select level, highest_unlocked_level, mastered_levels from public.skill_progress
+       where user_id = $1`,
+      [session.user.id],
+    );
+  await expect.poll(async () => (await row())[0]?.level, { timeout: 40_000 }).toBe(1);
+  expect(await row()).toMatchObject([{ highest_unlocked_level: 4, mastered_levels: [1, 2, 3] }]);
+});
+
 test('a new version is offered, but not during a drill', async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('overtone:onboarded', '1'));
   await page.goto('/practice');
@@ -164,7 +203,7 @@ test('a new version is offered, but not during a drill', async ({ page, context 
   await page.evaluate(() => navigator.serviceWorker.register('/sw.js?v=next', { scope: '/' }));
   await expect(page.getByText('A new version is ready.')).toBeVisible({ timeout: 30_000 });
   await context.setOffline(false);
-  await page.getByRole('link', { name: 'Practise Chords, 20 questions' }).click();
+  await page.getByRole('link', { name: 'Practice Chords, 20 questions' }).click();
   await expect(page.getByRole('button', { name: 'Replay the chord' })).toBeVisible({
     timeout: 30_000,
   });

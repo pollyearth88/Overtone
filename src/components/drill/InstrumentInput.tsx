@@ -18,6 +18,7 @@ export interface InstrumentInputProps {
   labels: InstrumentLabelMode;
   marks: readonly ChromaMark[];
   onNote: (note: string) => void;
+  isLocked?: (midi: number) => boolean;
   disabled?: boolean;
 }
 
@@ -32,6 +33,7 @@ export function InstrumentInput({
   labels,
   marks,
   onNote,
+  isLocked,
   disabled = false,
 }: InstrumentInputProps) {
   const label = (midi: number) => instrumentLabel(midi, musicalKey, labels);
@@ -43,6 +45,7 @@ export function InstrumentInput({
         octaves={1}
         onKeyPress={(note) => onNote(note)}
         keyLabel={label}
+        isLocked={isLocked}
         marks={marks.map((mark) => ({ midi: PIANO_LOW_MIDI + mark.chroma, tone: mark.tone }))}
         disabled={disabled}
         label="Piano: play the note to answer"
@@ -54,6 +57,7 @@ export function InstrumentInput({
     <Fretboard
       onPlay={(note) => onNote(note)}
       positionLabel={label}
+      isLocked={isLocked}
       marks={marks.flatMap((mark) =>
         positionsOfChroma(mark.chroma).map((position) => ({ ...position, tone: mark.tone })),
       )}

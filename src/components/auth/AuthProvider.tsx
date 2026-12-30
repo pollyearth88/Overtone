@@ -35,7 +35,12 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { getLocalStore, setDataStore } from '@/lib/data/activeStore';
-import { collectLocal, hasOfferedMerge, isSnapshotEmpty, markMergeOffered } from '@/lib/data/merge';
+import {
+  collectLocal,
+  hasUnclaimedPractice,
+  markMergeOffered,
+  markSignedOut,
+} from '@/lib/data/merge';
 import { SupabaseStore } from '@/lib/data/SupabaseStore';
 import { SyncedStore, type SyncStatus } from '@/lib/data/SyncedStore';
 import { forgetUser, lastUser, rememberUser, type LastUser } from '@/lib/auth/lastUser';
@@ -86,6 +91,8 @@ export interface AuthContextValue {
   signOut(): Promise<void>;
   /** Re-read the profile — after claiming a username, say. */
   refreshProfile(): Promise<void>;
+  /** The last try at reading the profile failed. Another follows by itself. */
+  profileFailed: boolean;
 
   can(feature: Feature): boolean;
 }
@@ -106,6 +113,7 @@ const IDLE_SYNC: SyncStatus = {
 interface UserState {
   userId: string;
   profile: Profile | null;
+  profileFailed: boolean;
   sync: SyncStatus | null;
   store: SyncedStore | null;
   mergeAvailable: boolean;
@@ -200,6 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | null = null;
+    let unclaimed: boolean | null = null;
 
     const remote = new SupabaseStore({ client: supabase, userId });
     const local = getLocalStore();
@@ -228,6 +237,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
 
     const load = async () => {
+      if (unclaimed === null) {
+        // Before `storeReady`, so nothing of the account's has been copied here yet
+        // and what's found can only be from practising signed out.
+        unclaimed = await collectLocal(local)
+          .then((snapshot) => hasUnclaimedPractice(userId, snapshot))
+          .catch(() => false);
+        if (!unclaimed) markMergeOffered(userId);
+      }
+      const mergeAvailable = unclaimed;
       // Seeds this user's slot. In a callback, not the effect body — see the
       // header note about the lint rule.
       if (cancelled) return;
@@ -238,9 +256,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : {
               userId,
               profile: null,
+              profileFailed: false,
               sync: synced.status(),
               store: synced,
-              mergeAvailable: false,
+              mergeAvailable,
               mergeState: 'idle',
               mergeError: null,
             },
@@ -254,23 +273,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (row) {
           const profile = toProfile(row);
-          patch({ profile });
+          patch({ profile, profileFailed: false });
           // The server is the shared truth across devices, so it wins — except
           // when it has never stored any, which is what lets a first sign-in
           // carry this device's preferences up instead of wiping them.
           adoptRemoteSettings(profile.settings);
         }
-
-        // Offer the merge only when there is something to merge and we have
-        // not already asked on this device.
-        if (!hasOfferedMerge(userId)) {
-          const snapshot = await collectLocal(local);
-          if (!isSnapshotEmpty(snapshot)) patch({ mergeAvailable: true });
-        }
       } catch {
         // A failed profile read must not block the app: the store is already
         // installed and answers are already being recorded. But everything social
         // waits for the username in it, so keep trying.
+        patch({ profileFailed: true });
         if (!cancelled) retry = setTimeout(() => void load(), PROFILE_RETRY_MS);
       }
     };
@@ -302,7 +315,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!row) return;
 
     const next = toProfile(row);
-    setUserState((state) => (state?.userId === userId ? { ...state, profile: next } : state));
+    setUserState((state) =>
+      state?.userId === userId ? { ...state, profile: next, profileFailed: false } : state,
+    );
   }, [userId]);
 
   const signOut = useCallback(async () => {
@@ -319,7 +334,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .then(({ disableReminders }) => disableReminders(supabase))
       .catch(() => undefined);
     await supabase.auth.signOut();
-  }, [store]);
+    if (userId !== null) markSignedOut(userId);
+  }, [store, userId]);
 
   const dismissMerge = useCallback(() => {
     if (userId === null) return;
@@ -374,6 +390,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mergeError: current?.mergeError ?? null,
       sync: status === 'signedIn' ? (current?.sync ?? IDLE_SYNC) : null,
       storeReady: status !== 'loading' && (status !== 'signedIn' || current !== null),
+      profileFailed: profile === null && (current?.profileFailed ?? false),
       signOut,
       refreshProfile,
       // Entitlements read the plan off the profile. Signed out is `free`, which
@@ -402,6 +419,7 @@ const FALLBACK: AuthContextValue = {
   storeReady: true,
   signOut: async () => undefined,
   refreshProfile: async () => undefined,
+  profileFailed: false,
   can: (feature) => can(null, feature),
 };
 

@@ -28,7 +28,7 @@ export default async function SignInPage({ searchParams }: PageProps) {
 
   return (
     <main id="main" className="pt-6">
-      <div className="mb-7">
+      <div className="mb-7 lg:hidden">
         <Wordmark />
       </div>
 

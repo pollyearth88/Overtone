@@ -20,10 +20,9 @@
  */
 
 import type { ReactNode } from 'react';
-import Link from 'next/link';
 
 import { useAuth } from './AuthProvider';
-import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Card } from '@/components/ui/Card';
 import { LockIcon } from '@/components/ui/icons';
 import { planFor, type Feature } from '@/lib/entitlements';
@@ -80,11 +79,9 @@ export function FeatureGate({ feature, children, fallback, loading }: FeatureGat
         </div>
       </div>
 
-      <Link href="/learn" className="mt-4 block">
-        <Button variant="outline" fullWidth>
-          Back to Learn
-        </Button>
-      </Link>
+      <ButtonLink href="/learn" variant="outline" fullWidth className="mt-4">
+        Back to Learn
+      </ButtonLink>
     </Card>
   );
 }

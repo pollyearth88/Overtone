@@ -13,7 +13,7 @@ export function Greeting() {
   return (
     <div>
       <p className="text-muted min-h-5 text-sm">{hydrated ? greetingFor(new Date()) : ''}</p>
-      <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">
+      <h1 className="mt-0.5 text-2xl font-semibold tracking-tight wrap-anywhere">
         {name ? `Ready to train, ${name}?` : 'Ready to train?'}
       </h1>
     </div>

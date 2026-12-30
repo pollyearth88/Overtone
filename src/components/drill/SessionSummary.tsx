@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/Button';
@@ -39,6 +40,7 @@ export interface SessionSummaryProps {
   unlockedLevel?: number | null;
   onPracticeAgain: () => void;
   onTakeTest: () => void;
+  back?: { href: string; label: string };
 }
 
 /** How an item reads. The mode comes from the itemKey, so mixed review works too. */
@@ -77,7 +79,12 @@ export function SessionSummary({
   unlockedLevel = null,
   onPracticeAgain,
   onTakeTest,
+  back = { href: '/learn', label: 'Back to Learn' },
 }: SessionSummaryProps) {
+  const title = useRef<HTMLHeadingElement>(null);
+  // Says the screen has changed. What had focus went with the drill.
+  useEffect(() => title.current?.focus(), []);
+
   const summary = summariseAnswers(answers);
   const weakest = weakestItems(byItem(answers));
   const isTest = kind === 'test';
@@ -88,7 +95,11 @@ export function SessionSummary({
     <main id="main" className="flex flex-col gap-5 pt-2">
       <header>
         <p className="text-muted font-mono text-xs tracking-wide uppercase">{heading}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+        <h1
+          ref={title}
+          tabIndex={-1}
+          className="mt-1 text-2xl font-semibold tracking-tight outline-none"
+        >
           {nothingAnswered
             ? 'Session ended'
             : isTest
@@ -215,10 +226,10 @@ export function SessionSummary({
           </Link>
         ) : null}
         <Link
-          href="/learn"
+          href={back.href}
           className="text-muted rounded-control hover:bg-track/60 flex min-h-11 items-center justify-center text-sm"
         >
-          Back to Learn
+          {back.label}
         </Link>
       </div>
     </main>

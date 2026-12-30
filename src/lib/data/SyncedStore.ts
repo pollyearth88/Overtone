@@ -34,6 +34,7 @@
  * rather than being dropped the first time the server says no.
  */
 
+import { dueItemKeys } from '../learning/leitner';
 import type { LocalStore } from './LocalStore';
 import { SupabaseStoreError, newRecordId, type SupabaseStore } from './SupabaseStore';
 import {
@@ -276,10 +277,12 @@ export class SyncedStore implements DataStore {
       }
 
       const done: number[] = [];
+      /** What the server had for each mode, read at most once a flush. */
+      const remoteStats = new Map<RecordedModeId, ItemStat[]>();
 
       for (const entry of entries) {
         try {
-          await this.replay(entry.operation);
+          await this.replay(entry.operation, remoteStats);
           done.push(entry.seq);
         } catch (cause) {
           if (isTransportFailure(cause)) {
@@ -335,7 +338,10 @@ export class SyncedStore implements DataStore {
   }
 
   /** The exhaustive switch the tagged union exists for. */
-  private replay(operation: QueuedOperation): Promise<void> {
+  private replay(
+    operation: QueuedOperation,
+    remoteStats: Map<RecordedModeId, ItemStat[]>,
+  ): Promise<void> {
     switch (operation.kind) {
       case 'putSession':
         return this.remote.putSessions([operation.record]);
@@ -344,17 +350,81 @@ export class SyncedStore implements DataStore {
       case 'putAnswer':
         return this.remote.putAnswers([operation.record]).then(() => undefined);
       case 'saveSkillProgress':
-        return this.remote.putSkillProgress([operation.progress]);
+        return this.replayProgress(operation.progress);
       case 'saveItemStat':
-        return this.remote.putItemStats([operation.stat]);
+        return this.replayItemStat(operation.stat, remoteStats);
       case 'recordActiveDay':
         return this.remote.recordActiveDay(operation.day);
     }
   }
 
+  /**
+   * A queued record was made without sight of the server's, on a device that may
+   * have known less. The later one says where the user is now, but a level passed
+   * stays passed whichever side knows about it.
+   */
+  private async replayProgress(queued: SkillProgress): Promise<void> {
+    const server = await this.remote.getSkillProgress(queued.mode);
+    const latest = server && server.updatedAt > queued.updatedAt ? server : queued;
+    await this.remote.putSkillProgress([
+      server
+        ? {
+            ...latest,
+            highestUnlockedLevel: Math.max(
+              server.highestUnlockedLevel,
+              queued.highestUnlockedLevel,
+            ),
+            masteredLevels: [...new Set([...server.masteredLevels, ...queued.masteredLevels])].sort(
+              (a, b) => a - b,
+            ),
+          }
+        : queued,
+    ]);
+  }
+
+  /** The same for one review item: the later judgement, and counts that never drop. */
+  private async replayItemStat(
+    queued: ItemStat,
+    remoteStats: Map<RecordedModeId, ItemStat[]>,
+  ): Promise<void> {
+    let known = remoteStats.get(queued.mode);
+    if (!known) {
+      known = await this.remote.getItemStats(queued.mode);
+      remoteStats.set(queued.mode, known);
+    }
+    const server = known.find((stat) => stat.itemKey === queued.itemKey);
+    const merged = server
+      ? {
+          ...(server.lastSeenAt > queued.lastSeenAt ? server : queued),
+          seen: Math.max(server.seen, queued.seen),
+          correct: Math.max(server.correct, queued.correct),
+        }
+      : queued;
+    await this.remote.putItemStats([merged]);
+    remoteStats.set(queued.mode, [
+      ...known.filter((stat) => stat.itemKey !== queued.itemKey),
+      merged,
+    ]);
+  }
+
   // -------------------------------------------------------------------------
   // The read path
   // -------------------------------------------------------------------------
+
+  /**
+   * Copies what the server said into the mirror, so a device that has only ever
+   * looked still knows it offline. Without this, practising offline on a new phone
+   * began again from level 1.
+   *
+   * Not while anything is queued: then the mirror is ahead of the server.
+   */
+  private async mirror(write: () => Promise<void>): Promise<void> {
+    try {
+      if ((await queueLength(this.userId)) === 0) await write();
+    } catch {
+      // The answer itself is fine. Only a later offline read is worse off.
+    }
+  }
 
   /** Server first, mirror on a transport failure, rethrow a rejection. */
   private async read<T>(remote: () => Promise<T>, local: () => Promise<T>): Promise<T> {
@@ -373,15 +443,29 @@ export class SyncedStore implements DataStore {
   // -------------------------------------------------------------------------
 
   getSkillProgress(mode: RecordedModeId): Promise<SkillProgress | null> {
+    if (this.pending > 0) return this.local.getSkillProgress(mode);
+
     return this.read(
-      () => this.remote.getSkillProgress(mode),
+      async () => {
+        const progress = await this.remote.getSkillProgress(mode);
+        if (progress) await this.mirror(() => this.local.saveSkillProgress(progress));
+        return progress;
+      },
       () => this.local.getSkillProgress(mode),
     );
   }
 
   getAllSkillProgress(): Promise<SkillProgress[]> {
+    if (this.pending > 0) return this.local.getAllSkillProgress();
+
     return this.read(
-      () => this.remote.getAllSkillProgress(),
+      async () => {
+        const all = await this.remote.getAllSkillProgress();
+        await this.mirror(async () => {
+          for (const progress of all) await this.local.saveSkillProgress(progress);
+        });
+        return all;
+      },
       () => this.local.getAllSkillProgress(),
     );
   }
@@ -484,7 +568,22 @@ export class SyncedStore implements DataStore {
     if (this.pending > 0) return this.local.getItemStats(mode);
 
     return this.read(
-      () => this.remote.getItemStats(mode),
+      async () => {
+        const stats = await this.remote.getItemStats(mode);
+        await this.mirror(async () => {
+          // Read on every answer, so write only what changed.
+          const held = new Map(
+            (await this.local.getItemStats(mode)).map((stat) => [stat.itemKey, stat]),
+          );
+          for (const stat of stats) {
+            const mine = held.get(stat.itemKey);
+            if (mine?.lastSeenAt !== stat.lastSeenAt || mine.seen !== stat.seen) {
+              await this.local.saveItemStat(stat);
+            }
+          }
+        });
+        return stats;
+      },
       () => this.local.getItemStats(mode),
     );
   }
@@ -494,13 +593,9 @@ export class SyncedStore implements DataStore {
     await this.push({ kind: 'saveItemStat', stat }, () => this.remote.saveItemStat(stat));
   }
 
-  getDueItemKeys(mode: RecordedModeId, now?: Date): Promise<string[]> {
-    if (this.pending > 0) return this.local.getDueItemKeys(mode, now);
-
-    return this.read(
-      () => this.remote.getDueItemKeys(mode, now),
-      () => this.local.getDueItemKeys(mode, now),
-    );
+  /** Worked out here rather than by the server, so that the items get mirrored too. */
+  async getDueItemKeys(mode: RecordedModeId, now: Date = new Date()): Promise<string[]> {
+    return dueItemKeys(await this.getItemStats(mode), now);
   }
 
   async recordActiveDay(day: string): Promise<void> {

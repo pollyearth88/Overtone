@@ -26,6 +26,28 @@ const SIZES: Record<ButtonSize, string> = {
   lg: 'min-h-13 px-5 py-3 text-base',
 };
 
+/** How a button looks. `ButtonLink` shares it. */
+export function buttonClass({
+  variant,
+  size,
+  fullWidth,
+  className,
+}: {
+  variant: ButtonVariant;
+  size: ButtonSize;
+  fullWidth: boolean;
+  className?: string;
+}): string {
+  return cn(
+    'rounded-control inline-flex items-center justify-center gap-2 font-medium transition-[opacity,background-color] duration-150',
+    'disabled:cursor-not-allowed disabled:opacity-50',
+    VARIANTS[variant],
+    SIZES[size],
+    fullWidth && 'w-full',
+    className,
+  );
+}
+
 /** The project's only button. Always a real <button>. */
 export function Button({
   variant = 'primary',
@@ -37,18 +59,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   return (
-    <button
-      type={type}
-      className={cn(
-        'rounded-control inline-flex items-center justify-center gap-2 font-medium transition-[opacity,background-color] duration-150',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        VARIANTS[variant],
-        SIZES[size],
-        fullWidth && 'w-full',
-        className,
-      )}
-      {...props}
-    >
+    <button type={type} className={buttonClass({ variant, size, fullWidth, className })} {...props}>
       {children}
     </button>
   );

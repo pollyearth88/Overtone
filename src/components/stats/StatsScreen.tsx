@@ -45,6 +45,17 @@ function Loaded({
   range: StatsRange;
   state: Exclude<StatsState, { status: 'loading' }> & { retry: () => void };
 }) {
+  if (state.status === 'ready' && state.view.brandNew && state.deviceOnly) {
+    return (
+      <Card>
+        <h2 className="font-medium">Your stats are on your account</h2>
+        <p className="text-muted mt-1 text-sm">
+          There’s no practice history saved on this device. It comes back once you’re online.
+        </p>
+      </Card>
+    );
+  }
+
   if (state.status === 'ready' && state.view.brandNew) {
     return <StatsBrandNew definition={getMode(state.view.mode)} />;
   }

@@ -227,6 +227,8 @@ interface DrillState {
   submitParts(): Promise<void>;
   next(): Promise<void>;
   finish(): Promise<void>;
+  /** For a session whose questions couldn't be prepared, so never reached the store. */
+  fail(cause: unknown): void;
   reset(): void;
 }
 
@@ -959,6 +961,10 @@ export const useDrillStore = create<DrillState>((set, getState) => {
       }
 
       set({ phase: 'summary', testPassed, unlockedLevel });
+    },
+
+    fail(cause) {
+      set({ phase: 'error', error: cause instanceof Error ? cause.message : String(cause) });
     },
 
     reset() {

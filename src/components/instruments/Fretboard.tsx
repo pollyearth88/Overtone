@@ -21,6 +21,8 @@ export interface FretboardProps {
   onPlay?: (note: NoteName, midi: number, position: FretPosition) => void;
   /** Text shown at each position — a degree, solfège or note name. */
   positionLabel?: (midi: number) => string | null;
+  /** Notes whose answer isn't available yet: dimmed, and said in the position's name. */
+  isLocked?: (midi: number) => boolean;
   marks?: readonly FretMark[];
   disabled?: boolean;
   label?: string;
@@ -55,6 +57,7 @@ const key = ({ string, fret }: FretPosition) => `${string}:${fret}`;
 export function Fretboard({
   onPlay,
   positionLabel,
+  isLocked,
   marks = [],
   disabled = false,
   label,
@@ -172,6 +175,7 @@ export function Fretboard({
             const midi = fretMidi(position);
             const tone = marked.get(key(position));
             const text = positionLabel?.(midi) ?? null;
+            const locked = isLocked?.(midi) ?? false;
             const x = cellX(fret);
             const width = cellW(fret);
             const cx = x + width / 2;
@@ -187,7 +191,7 @@ export function Fretboard({
                 }}
                 role="button"
                 tabIndex={focused ? 0 : -1}
-                aria-label={`String ${position.string}, ${fret === 0 ? 'open' : `fret ${fret}`}: ${noteLabel(noteFromMidi(midi))}${text ? `, ${text}` : ''}`}
+                aria-label={`String ${position.string}, ${fret === 0 ? 'open' : `fret ${fret}`}: ${noteLabel(noteFromMidi(midi))}${text ? `, ${text}` : ''}${locked ? ', locked' : ''}`}
                 aria-disabled={disabled || undefined}
                 onClick={() => {
                   setFocus(position);
@@ -230,6 +234,7 @@ export function Fretboard({
                         : tone === 'danger'
                           ? 'fill-danger-tint'
                           : 'fill-text',
+                      locked && !tone && 'opacity-35',
                     )}
                   >
                     {text}

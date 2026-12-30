@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { ChoiceGrid } from './ChoiceGrid';
 import { DegreeGrid } from './DegreeGrid';
@@ -26,6 +25,7 @@ import { degreeForShortcut, numberFromKeyCode } from '@/lib/modes/degreeShortcut
 import { indexFromKeyCode, indexShortcutLabel } from '@/lib/modes/choiceShortcuts';
 import type { ModeId, Question } from '@/lib/modes/types';
 import { cn } from '@/lib/cn';
+import { noteFromMidi } from '@/lib/theory/notes';
 import { ADAPTIVE_MIN_ACCURACY, ADAPTIVE_WINDOW } from '@/lib/learning/adaptive';
 
 export interface DrillProps {
@@ -117,9 +117,14 @@ export function useDrillKeyboard(setShake: SetShake) {
       const target = event.target;
       if (target instanceof HTMLElement) {
         const tag = target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return;
-        // A focused button already answers Enter and Space itself.
-        if ((event.key === 'Enter' || event.key === ' ') && tag === 'BUTTON') return;
+        if (tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+        // The Buttons / Piano / Fretboard picker keeps focus after a click. Its own
+        // keys are Space and the arrows; the rest still answer.
+        if (tag === 'INPUT') {
+          if ((target as HTMLInputElement).type !== 'radio' || event.key === ' ') return;
+        }
+        // A focused button or link already answers these itself.
+        if ((event.key === 'Enter' || event.key === ' ') && target.closest('a, button')) return;
       }
 
       const state = useDrillStore.getState();
@@ -189,6 +194,8 @@ export interface DrillBodyProps {
   setShake: (value: ShakeState) => void;
   onClose: () => void;
   onRestart: (kind: 'practice' | 'test') => void;
+  /** Where the practice summary leads. Defaults to Learn. */
+  back?: { href: string; label: string };
 }
 
 /** Everything below the session lifecycle, shared by every kind of session. */
@@ -202,9 +209,9 @@ export function DrillBody({
   setShake,
   onClose,
   onRestart,
+  back,
 }: DrillBodyProps) {
   const phase = useDrillStore((state) => state.phase);
-  const error = useDrillStore((state) => state.error);
   const storeMode = useDrillStore((state) => state.mode);
   const questions = useDrillStore((state) => state.questions);
   const index = useDrillStore((state) => state.index);
@@ -286,13 +293,18 @@ export function DrillBody({
   if (phase === 'error') {
     return (
       <main id="main" className="pt-2">
-        <h1 className="text-xl font-semibold">Could not start the drill</h1>
-        <Card className="border-danger/40 mt-4">
-          <p className="text-sm">{error ?? 'Something went wrong.'}</p>
-        </Card>
-        <Button className="mt-4" onClick={() => onRestart(kind === 'test' ? 'test' : 'practice')}>
-          Try again
-        </Button>
+        <h1 className="text-xl font-semibold">This session didn’t start</h1>
+        <p role="alert" className="text-muted mt-2 text-sm">
+          Something it needs didn’t load. Check your connection and try again.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <Button onClick={() => onRestart(kind === 'test' ? 'test' : 'practice')}>
+            Try again
+          </Button>
+          <Button variant="outline" onClick={onClose}>
+            Go back
+          </Button>
+        </div>
       </main>
     );
   }
@@ -317,6 +329,7 @@ export function DrillBody({
         unlockedLevel={unlockedLevel}
         onPracticeAgain={() => onRestart('practice')}
         onTakeTest={() => onRestart('test')}
+        back={back}
       />
     );
   }
@@ -496,6 +509,11 @@ export function DrillBody({
                 : []
             }
             onNote={onInstrumentNote}
+            isLocked={(midi) => {
+              const id = definition.choiceForNote?.(question, noteFromMidi(midi)) ?? null;
+              const choice = question.choices.find((candidate) => candidate.id === id);
+              return choice === undefined || choice.locked === true;
+            }}
           />
           <p role="status" aria-live="polite" className="text-muted min-h-4 text-center text-xs">
             {notice?.text ?? ''}

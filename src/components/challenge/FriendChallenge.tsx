@@ -14,6 +14,7 @@ import { ChallengeResults } from './ChallengeResults';
 import { TimeLeft } from './TimeLeft';
 import { isFinished, newChallengeAttempt, saveChallengeAttempt } from '@/lib/challenges/attempt';
 import { challengeSet, type Challenge } from '@/lib/challenges/client';
+import { sentTo } from '@/lib/challenges/sentTo';
 import { useChallenge } from '@/lib/challenges/useChallenge';
 import { useOnline } from '@/lib/offline/useOnline';
 import { getMode } from '@/lib/modes/registry';
@@ -176,6 +177,7 @@ export function FriendChallenge({ id }: { id: string }) {
 
   const mode = getMode(challenge.mode);
   const canPlay = set !== null && userId !== null;
+  const recipient = challenge.isCreator ? sentTo(challenge.id) : null;
 
   return (
     <main id="main" className="flex min-h-[calc(100dvh-3rem)] flex-col gap-5 pt-4">
@@ -228,7 +230,9 @@ export function FriendChallenge({ id }: { id: string }) {
         <ul className="flex flex-col gap-2 text-sm">
           <li>
             {challenge.isCreator
-              ? `${challenge.questionCount} questions. You play first, then you get a link to share.`
+              ? `${challenge.questionCount} questions. You play first. ${
+                  recipient ? `Then it goes to @${recipient}, and you` : 'Then you'
+                } get a link to share.`
               : `${challenge.questionCount} questions, the same ones @${challenge.creatorUsername} had.`}
           </li>
           <li>One attempt. If you leave, you pick up where you stopped.</li>

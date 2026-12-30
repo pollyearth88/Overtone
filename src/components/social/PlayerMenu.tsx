@@ -120,7 +120,7 @@ export function PlayerMenu({
         onClick={(event) => {
           if (event.target === dialog.current) dialog.current?.close();
         }}
-        className="bg-surface text-text border-border rounded-card backdrop:bg-bg/80 m-auto w-[calc(100%-2rem)] max-w-sm border p-0"
+        className="bg-surface text-text border-border rounded-card backdrop:bg-bg/80 m-auto w-[calc(100%-2rem)] max-w-sm border p-0 text-left"
       >
         <div className="flex flex-col gap-2 p-5">
           <h2 id={title} ref={heading} tabIndex={-1} className="mb-1 text-base font-medium">

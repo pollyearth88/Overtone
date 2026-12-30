@@ -94,7 +94,7 @@ test('a signed-in daily is graded by the server, ranked, and can’t be sent twi
 test('a drill whose sounds don’t load says so and recovers', async ({ page }) => {
   await page.route('**/samples/**', (route) => route.abort());
   await page.goto('/practice');
-  await page.getByRole('link', { name: 'Practise Chords, 20 questions' }).click();
+  await page.getByRole('link', { name: 'Practice Chords, 20 questions' }).click();
   await expect(page.getByText('The sound didn’t load.')).toBeVisible({ timeout: 30_000 });
   await page.unroute('**/samples/**');
   await page.getByRole('button', { name: 'Try again' }).click();

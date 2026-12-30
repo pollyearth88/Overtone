@@ -1,6 +1,4 @@
-import Link from 'next/link';
-
-import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Card } from '@/components/ui/Card';
 
 export function PlacementSetting() {
@@ -10,11 +8,9 @@ export function PlacementSetting() {
       <p className="text-muted mt-1 text-sm">
         About three minutes. It suggests a level for each skill and never moves you down.
       </p>
-      <Link href="/placement" className="mt-3 block">
-        <Button fullWidth variant="outline">
-          Take the placement test
-        </Button>
-      </Link>
+      <ButtonLink href="/placement" fullWidth variant="outline" className="mt-3">
+        Take the placement test
+      </ButtonLink>
     </Card>
   );
 }
