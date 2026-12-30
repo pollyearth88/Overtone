@@ -144,10 +144,14 @@ test('signed-in practice done offline, after the session has expired, reaches th
   await context.setOffline(false);
   // Supabase won't try to renew the session again for a minute after failing to.
   await expect.poll(count, { timeout: 100_000 }).toBe(before + 20);
-  const days = await sql('select day from public.active_days where user_id = $1', [
-    session.user.id,
-  ]);
-  expect(days).toHaveLength(1);
+  // The day goes last, after every answer.
+  await expect
+    .poll(() =>
+      sql('select day from public.active_days where user_id = $1', [session.user.id]).then(
+        (days) => days.length,
+      ),
+    )
+    .toBe(1);
 });
 
 test('a new version is offered, but not during a drill', async ({ page, context }) => {

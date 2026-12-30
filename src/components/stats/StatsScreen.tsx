@@ -67,7 +67,7 @@ function Loaded({
         <div
           aria-busy={state.stale}
           className={cn(
-            'flex flex-col gap-8 transition-opacity duration-150',
+            'flex flex-col gap-8 transition-opacity duration-150 lg:grid lg:grid-cols-[3fr_2fr] lg:items-start lg:gap-10',
             state.stale && 'opacity-50',
           )}
         >

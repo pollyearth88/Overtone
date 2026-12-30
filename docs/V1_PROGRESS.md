@@ -24,7 +24,7 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 
 ## Part 2: finish the app
 
-- [ ] 1. Stats tab
+- [x] 1. Stats tab
 - [x] 2. MIDI
 - [x] 3. Offline
 - [x] 4. Desktop layout

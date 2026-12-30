@@ -228,6 +228,27 @@ test('signed-in screens look right', async ({ page, context, baseURL }) => {
   await look(page, 'challenge-intro', () =>
     expect(page.getByRole('button', { name: 'Start' })).toBeVisible({ timeout: 30_000 }),
   );
+  await sql(
+    `with s as (insert into public.sessions (id, user_id, mode, level, kind, seed, question_count)
+       values (gen_random_uuid(), $1, 'scaleDegrees', 4, 'practice', 's', 20) returning id)
+     insert into public.answers (session_id, user_id, mode, level, item_key, chosen_id, correct_id,
+       correct, response_ms, instrument, octave, key_id, answered_at)
+     select s.id, $1, 'scaleDegrees', 4, 'scaleDegrees:' || d,
+       case when (n * 7 + d) % 10 < 7 then d::text else ((d % 7) + 1)::text end, d::text,
+       (n * 7 + d) % 10 < 7, 1200 + (n * 137 + d * 91) % 1500, 'piano', 4, 'C-major',
+       now() - (n || ' days')::interval
+     from s, generate_series(0, 27) n, generate_series(1, 7) d`,
+    [me.user.id],
+  );
+  await sql(
+    `insert into public.active_days (user_id, day)
+     select $1, current_date - n from generate_series(0, 60) n where n % 9 <> 5`,
+    [me.user.id],
+  );
+  await page.goto('/stats?mode=scale-degrees&range=30');
+  await look(page, 'stats', () =>
+    expect(page.getByRole('link', { name: /Practi[cs]e these/ })).toBeVisible({ timeout: 30_000 }),
+  );
   await page.goto('/leaderboard?board=today&filter=friends');
   await look(page, 'leaderboard', () =>
     expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 }),
