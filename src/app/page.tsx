@@ -1,42 +1,30 @@
 import { AppHeader } from '@/components/home/AppHeader';
 import { DailyChallengeCard } from '@/components/home/DailyChallengeCard';
 import { FriendChallengeRow } from '@/components/home/FriendChallengeRow';
+import { Greeting } from '@/components/home/Greeting';
 import { SkillList } from '@/components/home/SkillList';
 import { OnboardingGate } from '@/components/onboarding/OnboardingGate';
-import { greetingFor, mockHome } from '@/lib/mock/home';
+import { mockFriendChallenge } from '@/lib/mock/home';
 
-// Rendered per request so the greeting is not baked in at build time.
-// Phase 6 replaces this with the user's own time zone.
-export const dynamic = 'force-dynamic';
-
-// Every skill reads real progress from the DataStore (inside SkillList, which
-// is a client component because IndexedDB is client-only). The streak, daily
-// challenge and friend challenge are still mock — Phase 6 and 7.
+// Everything personal here loads on the client: progress can live in
+// IndexedDB, and the greeting and streak follow the device's own time zone.
+// Only the friend challenge is still mock, until Phase 7.
 export default function HomePage() {
-  const { displayName, initials, streak, daily, friendChallenge } = mockHome;
-
   return (
     <>
       <OnboardingGate />
-      <AppHeader displayName={displayName} initials={initials} streak={streak} />
+      <AppHeader />
 
       <main id="main" className="mt-6 flex flex-col gap-6">
-        <div>
-          <p className="text-muted text-sm">{greetingFor(new Date())}</p>
-          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight">
-            Ready to train, {displayName}?
-          </h1>
-        </div>
-
-        <DailyChallengeCard daily={daily} />
-
+        <Greeting />
+        <DailyChallengeCard />
         <SkillList />
 
         <section aria-labelledby="head-to-head">
           <h2 id="head-to-head" className="mb-2.5 text-base font-semibold">
             Head to head
           </h2>
-          <FriendChallengeRow challenge={friendChallenge} />
+          <FriendChallengeRow challenge={mockFriendChallenge} />
         </section>
       </main>
     </>
