@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { ChoiceGrid } from './ChoiceGrid';
 import { DegreeGrid } from './DegreeGrid';
+import { DrillSkeleton } from './DrillSkeleton';
 import { DrillHeader } from './DrillHeader';
 import { FeedbackBar } from './FeedbackBar';
 import { PlayButton } from './PlayButton';
@@ -204,6 +205,7 @@ export function DrillBody({
 }: DrillBodyProps) {
   const phase = useDrillStore((state) => state.phase);
   const error = useDrillStore((state) => state.error);
+  const storeMode = useDrillStore((state) => state.mode);
   const questions = useDrillStore((state) => state.questions);
   const index = useDrillStore((state) => state.index);
   const answers = useDrillStore((state) => state.answers);
@@ -321,9 +323,7 @@ export function DrillBody({
 
   if (phase === 'loading' || !question) {
     return (
-      <main id="main" className="pt-2">
-        <p className="text-muted font-mono text-sm">Loading sounds…</p>
-      </main>
+      <DrillSkeleton prompt={storeMode === 'mixed' ? 'Mixed review' : getMode(storeMode).prompt} />
     );
   }
 

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { DrillSkeleton } from '@/components/drill/DrillSkeleton';
 import { DrillRoute } from '@/components/drill/DrillRoute';
 import { FocusLayer } from '@/components/FocusLayer';
 import { availableModes, modeBySlug } from '@/lib/modes/registry';
@@ -38,7 +39,7 @@ export default async function DrillPage({ params }: PageProps) {
 
   return (
     <FocusLayer>
-      <Suspense>
+      <Suspense fallback={<DrillSkeleton prompt={mode.prompt} />}>
         <DrillRoute mode={mode.id} />
       </Suspense>
     </FocusLayer>

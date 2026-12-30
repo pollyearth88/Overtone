@@ -33,9 +33,11 @@ export interface FeatureGateProps {
   children: ReactNode;
   /** What to show instead of the default "needs a plan" card. */
   fallback?: ReactNode;
+  /** What to show until it's known who is signed in. Defaults to a grey block. */
+  loading?: ReactNode;
 }
 
-export function FeatureGate({ feature, children, fallback }: FeatureGateProps) {
+export function FeatureGate({ feature, children, fallback, loading }: FeatureGateProps) {
   const { status, storeReady, can } = useAuth();
 
   // 'signedOut' and 'unconfigured' both resolve to the `free` plan, which in v1 is
@@ -45,6 +47,7 @@ export function FeatureGate({ feature, children, fallback }: FeatureGateProps) {
   // store is in place opens its session in local storage alone, and the server
   // then refuses every answer in it for having no session.
   if (status === 'loading' || !storeReady) {
+    if (loading !== undefined) return <>{loading}</>;
     return (
       <div
         className="border-border bg-surface rounded-card min-h-32 animate-pulse border motion-reduce:animate-none"

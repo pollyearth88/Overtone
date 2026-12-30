@@ -96,6 +96,8 @@ export interface ModeDefinition {
   ): string[];
   /** How an answer id reads in feedback and summaries. */
   describe(choiceId: string): ChoiceDescription;
+  /** The usual question, shown while a drill is starting. A level can ask another. */
+  prompt: string;
   /** The reference button's text, or `null` when the mode has no reference. */
   referenceLabel: string | null;
   /** What the reference is, for the keyboard hint: `cadence`, `root`. */
@@ -134,6 +136,7 @@ function describeDegree(id: string): ChoiceDescription {
 const scaleDegrees: ModeDefinition = {
   id: 'scaleDegrees',
   name: 'Scale degrees',
+  prompt: 'Which scale degree is that?',
   slug: 'scale-degrees',
   generator: scaleDegreesGenerator,
   levels: SCALE_DEGREE_LEVELS.map((spec) => ({
@@ -171,6 +174,7 @@ const scaleDegrees: ModeDefinition = {
 const intervals: ModeDefinition = {
   id: 'intervals',
   name: 'Intervals',
+  prompt: 'Which interval is that?',
   slug: 'intervals',
   generator: intervalsGenerator,
   levels: fromLadder(INTERVAL_LEVELS),
@@ -196,6 +200,7 @@ const intervals: ModeDefinition = {
 const chords: ModeDefinition = {
   id: 'chords',
   name: 'Chords',
+  prompt: 'What kind of chord is that?',
   slug: 'chords',
   generator: chordsGenerator,
   levels: fromLadder(CHORD_LEVELS),
@@ -225,6 +230,7 @@ const chords: ModeDefinition = {
 const progressions: ModeDefinition = {
   id: 'progressions',
   name: 'Progressions',
+  prompt: 'Name each chord by its Roman numeral.',
   slug: 'progressions',
   generator: progressionsGenerator,
   levels: fromLadder(PROGRESSION_LEVELS),
@@ -256,6 +262,7 @@ const progressions: ModeDefinition = {
 const dictation: ModeDefinition = {
   id: 'dictation',
   name: 'Melodic dictation',
+  prompt: 'Enter the notes by degree.',
   slug: 'dictation',
   generator: dictationGenerator,
   levels: fromLadder(DICTATION_LEVELS),
