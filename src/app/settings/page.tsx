@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { AccountSetting } from '@/components/settings/AccountSetting';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { DrillSettings } from '@/components/settings/DrillSettings';
+import { PlacementSetting } from '@/components/settings/PlacementSetting';
 import { ThemeSetting } from '@/components/settings/ThemeSetting';
 
 export const metadata: Metadata = {
@@ -18,13 +19,12 @@ export default function SettingsPage() {
       <div className="mt-5 flex flex-col gap-4">
         <AccountSetting />
         <DrillSettings />
+        <PlacementSetting />
         <ThemeSetting />
         <DeleteAccount />
       </div>
 
-      <p className="text-muted mt-6 text-xs">
-        The placement test, daily reminders and leaderboard privacy arrive with Phases 6 and 7.
-      </p>
+      <p className="text-muted mt-6 text-xs">Leaderboard privacy arrives with Phase 7.</p>
     </main>
   );
 }

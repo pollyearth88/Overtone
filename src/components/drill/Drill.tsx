@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/Button';
@@ -16,7 +16,7 @@ import { SlotRow } from './SlotRow';
 import { InputPicker, InstrumentInput } from './InstrumentInput';
 import { answerMarks } from '@/lib/modes/instrumentLabels';
 import { useSettingsStore } from '@/lib/settings/store';
-import { useDrillStore } from '@/lib/session/drillStore';
+import { useDrillStore, type DrillKind } from '@/lib/session/drillStore';
 import { getMode, type ModeDefinition } from '@/lib/modes/registry';
 import { degreeForShortcut, numberFromKeyCode } from '@/lib/modes/degreeShortcuts';
 import { indexFromKeyCode, indexShortcutLabel } from '@/lib/modes/choiceShortcuts';
@@ -172,21 +172,24 @@ export function useDrillKeyboard(setShake: SetShake) {
 export interface DrillBodyProps {
   title: string;
   level: number;
-  kind: 'practice' | 'test';
-  /** `null` for a session with no level test (mixed review). */
+  kind: DrillKind;
+  /** `null` for a session with no level test (mixed review, daily, placement). */
   maxLevel: number | null;
+  /** Shown instead of the practice summary when the session ends. */
+  summary?: ReactNode;
   shake: ShakeState;
   setShake: (value: ShakeState) => void;
   onClose: () => void;
   onRestart: (kind: 'practice' | 'test') => void;
 }
 
-/** Everything below the session lifecycle — shared with mixed review. */
+/** Everything below the session lifecycle, shared by every kind of session. */
 export function DrillBody({
   title,
   level,
   kind,
   maxLevel,
+  summary,
   shake,
   setShake,
   onClose,
@@ -197,6 +200,8 @@ export function DrillBody({
   const questions = useDrillStore((state) => state.questions);
   const index = useDrillStore((state) => state.index);
   const answers = useDrillStore((state) => state.answers);
+  const total = useDrillStore((state) => state.total);
+  const answerable = useDrillStore((state) => state.answerable);
   const pending = useDrillStore((state) => state.pending);
   const combo = useDrillStore((state) => state.combo);
   const bestCombo = useDrillStore((state) => state.bestCombo);
@@ -211,6 +216,7 @@ export function DrillBody({
   const answer = useDrillStore((state) => state.answer);
   const undoPart = useDrillStore((state) => state.undoPart);
   const submitParts = useDrillStore((state) => state.submitParts);
+  const passQuestion = useDrillStore((state) => state.passQuestion);
   const next = useDrillStore((state) => state.next);
   const finish = useDrillStore((state) => state.finish);
   const replayNote = useDrillStore((state) => state.replayNote);
@@ -264,12 +270,14 @@ export function DrillBody({
         <Card className="border-danger/40 mt-4">
           <p className="text-sm">{error ?? 'Something went wrong.'}</p>
         </Card>
-        <Button className="mt-4" onClick={() => onRestart(kind)}>
+        <Button className="mt-4" onClick={() => onRestart(kind === 'test' ? 'test' : 'practice')}>
           Try again
         </Button>
       </main>
     );
   }
+
+  if (phase === 'summary' && summary !== undefined) return <>{summary}</>;
 
   if (phase === 'summary') {
     return (
@@ -283,7 +291,7 @@ export function DrillBody({
         level={level}
         maxLevel={maxLevel}
         bestCombo={bestCombo}
-        kind={kind}
+        kind={kind === 'test' ? 'test' : 'practice'}
         passed={testPassed}
         unlockedLevel={unlockedLevel}
         onPracticeAgain={() => onRestart('practice')}
@@ -344,7 +352,7 @@ export function DrillBody({
   const gridProps = {
     choices: question.choices,
     onAnswer: (choiceId: string) => void answer(choiceId),
-    disabled: phase !== 'asking' || slotsFull,
+    disabled: phase !== 'asking' || slotsFull || !answerable,
     // A multi-part answer is shown in the slots, not on the grid.
     correctId: showFeedback && !parts ? lastAnswer.correctId : null,
     chosenId: showFeedback && !parts ? lastAnswer.chosenId : null,
@@ -364,7 +372,7 @@ export function DrillBody({
     <main id="main" className="flex min-h-[calc(100dvh-5rem)] flex-col gap-4 pt-1">
       <DrillHeader
         questionNumber={index + 1}
-        questionCount={questions.length}
+        questionCount={total}
         combo={combo}
         onClose={onClose}
       />
@@ -375,7 +383,7 @@ export function DrillBody({
           <Chip key={chip}>{chip}</Chip>
         ))}
         <Chip>
-          {index + 1}/{questions.length}
+          {index + 1}/{total}
         </Chip>
         {kind === 'test' ? <Chip tone="accent">Level {level} test</Chip> : null}
       </div>
@@ -429,7 +437,7 @@ export function DrillBody({
               >
                 Undo
               </Button>
-              <Button onClick={() => void submitParts()} disabled={!slotsFull}>
+              <Button onClick={() => void submitParts()} disabled={!slotsFull || !answerable}>
                 Check
               </Button>
             </div>
@@ -501,6 +509,14 @@ export function DrillBody({
               Hear it again
             </Button>
           </div>
+        ) : kind === 'placement' ? (
+          <Button variant="outline" fullWidth onClick={() => void passQuestion()}>
+            Not sure
+          </Button>
+        ) : kind === 'daily' ? (
+          <p className="text-muted text-center text-xs">
+            One attempt a day. Faster right answers score more.
+          </p>
         ) : kind === 'test' ? (
           <p className="text-muted text-center text-xs">No feedback during a test</p>
         ) : (

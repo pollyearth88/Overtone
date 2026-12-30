@@ -585,6 +585,48 @@ describe('the drill session', () => {
     );
   });
 
+  describe('placement', () => {
+    it('chooses questions as it goes, shows no feedback and leaves progress alone', async () => {
+      const { createPlacementPlan } = await import('../learning/placement');
+      const { INSTRUMENT_IDS } = await import('../audio/instruments');
+      const store = getDataStore();
+      const before = { ...newSkillProgress('scaleDegrees'), level: 3, unlockedChoices: 4 };
+      await store.saveSkillProgress(before);
+
+      const plan = createPlacementPlan({
+        seed: 'p',
+        experience: null,
+        instruments: INSTRUMENT_IDS,
+      });
+      await useDrillStore.getState().startWith(
+        {
+          questions: [plan.next([])!],
+          progressByMode: {},
+          nextQuestion: plan.next,
+          total: plan.total,
+          sessions: [{ mode: 'scaleDegrees', level: 1, questionCount: 5 }],
+        },
+        { mode: 'mixed', seed: 'p', kind: 'placement' },
+      );
+
+      const first = useDrillStore.getState().questions[0]!;
+      await useDrillStore.getState().answer(first.correctChoiceId);
+      // Straight on to a harder one, with no feedback phase.
+      expect(useDrillStore.getState().phase).toBe('asking');
+      expect(useDrillStore.getState().questions[1]!.level).toBeGreaterThan(first.level);
+
+      for (let i = 1; i < plan.total; i += 1) await useDrillStore.getState().passQuestion();
+      const state = useDrillStore.getState();
+      expect(state.phase).toBe('summary');
+      expect(state.results).toHaveLength(plan.total);
+      expect(state.results.filter((result) => result.correct)).toHaveLength(1);
+
+      expect(await store.getSkillProgress('scaleDegrees')).toEqual(before);
+      expect(await store.getItemStats('scaleDegrees')).toEqual([]);
+      expect(await store.getRecentAnswers({ mode: 'scaleDegrees' })).toEqual([]);
+    });
+  });
+
   describe('mixed review', () => {
     it('opens one session per mode and records each answer under its own mode', async () => {
       const store = getDataStore();

@@ -71,6 +71,15 @@ export function sequenceDuration(events: readonly AudioEvent[]): number {
   return end;
 }
 
+/** Seconds from the start until the last pitched event *begins* sounding. */
+export function lastOnset(events: readonly AudioEvent[]): number {
+  let onset = 0;
+  for (const event of events) {
+    if (event.kind === 'note' || event.kind === 'chord') onset = Math.max(onset, event.time);
+  }
+  return onset;
+}
+
 /** Moves every event later by `seconds`, preserving relative timing. */
 export function shiftEvents(events: readonly AudioEvent[], seconds: number): AudioEvent[] {
   return events.map((event) => ({ ...event, time: event.time + seconds }));
