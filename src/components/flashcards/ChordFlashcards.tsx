@@ -42,6 +42,7 @@ export function ChordFlashcards() {
   const showAnswer = useFlashcardStore((state) => state.showAnswer);
   const nextCard = useFlashcardStore((state) => state.nextCard);
   const hearIt = useFlashcardStore((state) => state.hearIt);
+  const soundFailed = useFlashcardStore((state) => state.soundFailed);
   const resetScore = useFlashcardStore((state) => state.resetScore);
 
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -214,7 +215,7 @@ export function ChordFlashcards() {
                 aria-pressed={isPlaying ? true : undefined}
               >
                 <SpeakerIcon className="size-5" />
-                {isPlaying ? 'Playing…' : 'Hear it'}
+                {isPlaying ? 'Playing…' : soundFailed ? 'Try the sound again' : 'Hear it'}
               </Button>
             ) : (
               <Button

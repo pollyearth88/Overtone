@@ -114,6 +114,8 @@ interface FlashcardState {
   card: ChordCard | null;
   phase: FlashcardPhase;
   isPlaying: boolean;
+  /** The last "Hear it" made no sound. Cleared by the next one. */
+  soundFailed: boolean;
 
   /** Read localStorage and deal the first card. Only the first call does work. */
   hydrate(): void;
@@ -229,6 +231,7 @@ export const useFlashcardStore = create<FlashcardState>((set, getState) => {
     card: null,
     phase: 'front',
     isPlaying: false,
+    soundFailed: false,
 
     hydrate() {
       if (getState().hydrated) return;
@@ -277,13 +280,13 @@ export const useFlashcardStore = create<FlashcardState>((set, getState) => {
       const engine = getAudioEngine();
       // `unlock()` before any await: iOS only starts audio inside the tap.
       const unlocking = engine.unlock();
-      set({ isPlaying: true });
+      set({ isPlaying: true, soundFailed: false });
       try {
         await unlocking;
         engine.stopAll();
         await engine.playSequence(hearItEvents(card));
       } catch {
-        // Nothing to recover; the button simply stops showing as playing.
+        set({ soundFailed: true });
       } finally {
         set({ isPlaying: false });
       }

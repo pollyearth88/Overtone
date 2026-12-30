@@ -47,6 +47,7 @@ export function ListenMode({ level }: ListenModeProps) {
   const spec = levelSpec(level);
   const degrees = levelDegrees(level);
   const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [step, setStep] = useState<Step | null>(null);
   const [cycle, setCycle] = useState(0);
 
@@ -74,6 +75,7 @@ export function ListenMode({ level }: ListenModeProps) {
     const engine = getAudioEngine();
     playingRef.current = true;
     setPlaying(true);
+    setFailed(false);
 
     try {
       await engine.unlock();
@@ -124,7 +126,8 @@ export function ListenMode({ level }: ListenModeProps) {
         pass += 1;
       }
     } catch {
-      // Losing audio should stop the loop quietly, not throw into the UI.
+      setFailed(true);
+      setStep(null);
     } finally {
       playingRef.current = false;
       setPlaying(false);
@@ -178,8 +181,14 @@ export function ListenMode({ level }: ListenModeProps) {
         {step?.withCadence ? <Chip tone="accent">cadence</Chip> : null}
       </div>
 
+      {failed ? (
+        <p role="alert" className="text-center text-sm">
+          The sound didn’t load. Check your connection and try again.
+        </p>
+      ) : null}
+
       <Button size="lg" fullWidth onClick={togglePlay}>
-        {playing ? 'Stop' : 'Play'}
+        {playing ? 'Stop' : failed ? 'Try again' : 'Play'}
       </Button>
 
       <Link

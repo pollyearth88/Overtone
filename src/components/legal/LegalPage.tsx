@@ -22,7 +22,10 @@ export interface LegalPageProps {
 }
 
 const STANDALONE_LINK =
-  'text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-4';
+  'text-primary inline-flex min-h-11 min-w-11 items-center font-medium underline underline-offset-4';
+
+/** A 44px target in a line of text: the padding is taken back, so nothing moves. */
+const INLINE_LINK = 'text-primary -my-3.5 inline-block py-3.5 underline underline-offset-2';
 
 function DraftNotice() {
   return (
@@ -137,7 +140,7 @@ export function Facts({ items }: { items: readonly { title: string; what: ReactN
 
 export function OutLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} rel="noreferrer" className="text-primary underline underline-offset-2">
+    <a href={href} rel="noreferrer" className={INLINE_LINK}>
       {children}
     </a>
   );
@@ -145,7 +148,7 @@ export function OutLink({ href, children }: { href: string; children: ReactNode 
 
 export function PageLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-primary underline underline-offset-2">
+    <Link href={href} className={INLINE_LINK}>
       {children}
     </Link>
   );

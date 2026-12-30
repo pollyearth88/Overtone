@@ -29,11 +29,11 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 - [x] 3. Offline
 - [x] 4. Desktop layout
 - [x] 5. Black keys and the 70% bar
-- [ ] 6. Polish pass
+- [x] 6. Polish pass
 - [x] 7. About, privacy, terms
 - [x] 8. Metadata, share image, 404, headers
-- [ ] 9. Lighthouse
-- [ ] 10. Playwright flows
+- [x] 9. Lighthouse
+- [x] 10. Playwright flows
 
 ## Part 3: check the work
 
