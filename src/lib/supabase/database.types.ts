@@ -98,9 +98,54 @@ export type Database = {
           },
         ];
       };
+      blocks: {
+        Row: {
+          blocked_id: string;
+          blocker_id: string;
+          created_at: string;
+        };
+        Insert: {
+          blocked_id: string;
+          blocker_id: string;
+          created_at?: string;
+        };
+        Update: {
+          blocked_id?: string;
+          blocker_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      challenge_invites: {
+        Row: {
+          challenge_id: string;
+          created_at: string;
+          user_id: string;
+        };
+        Insert: {
+          challenge_id: string;
+          created_at?: string;
+          user_id: string;
+        };
+        Update: {
+          challenge_id?: string;
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'challenge_invites_challenge_id_fkey';
+            columns: ['challenge_id'];
+            isOneToOne: false;
+            referencedRelation: 'challenges';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       challenge_results: {
         Row: {
           accuracy: number;
+          answers: Json;
           challenge_id: string;
           created_at: string;
           median_ms: number;
@@ -110,6 +155,7 @@ export type Database = {
         };
         Insert: {
           accuracy: number;
+          answers?: Json;
           challenge_id: string;
           created_at?: string;
           median_ms: number;
@@ -119,6 +165,7 @@ export type Database = {
         };
         Update: {
           accuracy?: number;
+          answers?: Json;
           challenge_id?: string;
           created_at?: string;
           median_ms?: number;
@@ -254,6 +301,24 @@ export type Database = {
           },
         ];
       };
+      friend_request_counts: {
+        Row: {
+          day: string;
+          sent: number;
+          user_id: string;
+        };
+        Insert: {
+          day: string;
+          sent?: number;
+          user_id: string;
+        };
+        Update: {
+          day?: string;
+          sent?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       friendships: {
         Row: {
           created_at: string;
@@ -374,6 +439,33 @@ export type Database = {
           remind_hour?: number;
           time_zone?: string;
           user_id?: string;
+        };
+        Relationships: [];
+      };
+      reports: {
+        Row: {
+          created_at: string;
+          id: string;
+          reason: string;
+          reported_id: string;
+          reporter_id: string | null;
+          username: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          reason: string;
+          reported_id: string;
+          reporter_id?: string | null;
+          username: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          reason?: string;
+          reported_id?: string;
+          reporter_id?: string | null;
+          username?: string;
         };
         Relationships: [];
       };
@@ -499,19 +591,32 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      block_user: { Args: { target: string }; Returns: boolean };
       challenge_by_id: {
         Args: { challenge: string };
         Returns: {
-          created_at: string;
-          creator_display_name: string;
-          creator_score: number;
+          creator_score: number | null;
           creator_username: string;
+          expired: boolean;
           expires_at: string;
           id: string;
+          is_creator: boolean;
           level: number;
           mode: Database['public']['Enums']['mode_id'];
+          played: boolean;
           question_count: number;
-          seed: string;
+          seed: string | null;
+        }[];
+      };
+      challenge_scores: {
+        Args: { challenge: string };
+        Returns: {
+          accuracy: number;
+          is_creator: boolean;
+          is_me: boolean;
+          median_ms: number;
+          score: number;
+          username: string;
         }[];
       };
       claim_due_reminders: {
@@ -540,6 +645,15 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      create_challenge: {
+        Args: {
+          p_creator: string;
+          p_level: number;
+          p_mode: Database['public']['Enums']['mode_id'];
+          p_opponent?: string;
+        };
+        Returns: { id: string | null; status: string }[];
       };
       daily_challenge_spec: {
         Args: { day: string };
@@ -574,7 +688,50 @@ export type Database = {
         };
       };
       has_challenge_result: { Args: { challenge: string }; Returns: boolean };
+      invite_to_challenge: { Args: { challenge: string; friend: string }; Returns: string };
       is_challenge_creator: { Args: { challenge: string }; Returns: boolean };
+      leaderboard: {
+        Args: { board: string; friends_only?: boolean; page?: number };
+        Returns: { is_me: boolean; rank: number; score: number; username: string }[];
+      };
+      leaderboard_me: {
+        Args: { board: string; friends_only?: boolean };
+        Returns: { players: number; rank: number | null; score: number | null }[];
+      };
+      list_friends: { Args: never; Returns: { status: string; username: string }[] };
+      my_challenges: {
+        Args: never;
+        Returns: {
+          expires_at: string;
+          id: string;
+          is_creator: boolean;
+          level: number;
+          mode: Database['public']['Enums']['mode_id'];
+          my_score: number | null;
+          opponent_score: number | null;
+          opponent_username: string | null;
+          opponents: number;
+          state: string;
+        }[];
+      };
+      open_challenge: { Args: { challenge: string }; Returns: undefined };
+      record_challenge_result: {
+        Args: {
+          p_accuracy: number;
+          p_answers: Json;
+          p_challenge: string;
+          p_median_ms: number;
+          p_player: string;
+          p_score: number;
+        };
+        Returns: string;
+      };
+      remove_friend: { Args: { friend: string }; Returns: boolean };
+      report_user: { Args: { reason: string; target: string }; Returns: string };
+      respond_to_friend_request: {
+        Args: { accept: boolean; requester: string };
+        Returns: boolean;
+      };
       save_push_subscription: {
         Args: {
           p_auth: string;
@@ -585,6 +742,8 @@ export type Database = {
         };
         Returns: undefined;
       };
+      send_friend_request: { Args: { target: string }; Returns: string };
+      unblock_user: { Args: { target: string }; Returns: boolean };
       username_available: { Args: { candidate: string }; Returns: boolean };
     };
     Enums: {
