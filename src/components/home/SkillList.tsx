@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 import { useAuth } from '@/components/auth/AuthProvider';
+import { LoadError } from '@/components/ui/LoadError';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { ChevronRightIcon } from '@/components/ui/icons';
 import { getDataStore } from '@/lib/data/activeStore';
@@ -47,24 +48,34 @@ function SkillRow({ skill }: { skill: SkillView }) {
 export function SkillList() {
   const { storeReady, userId } = useAuth();
   const [skills, setSkills] = useState<SkillView[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!storeReady) return;
     let cancelled = false;
-    void loadAllSkillViews(getDataStore()).then((views) => {
-      if (!cancelled) setSkills(views);
-    });
+    void loadAllSkillViews(getDataStore()).then(
+      (views) => {
+        if (cancelled) return;
+        setSkills(views);
+        setFailed(false);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [storeReady, userId]);
+  }, [storeReady, userId, version]);
 
   return (
     <section aria-labelledby="your-skills">
       <h2 id="your-skills" className="mb-2.5 text-base font-semibold">
         Your skills
       </h2>
-      <ul className="flex flex-col gap-2.5">
+      {failed ? <LoadError what="Your skills" onRetry={() => setVersion((v) => v + 1)} /> : null}
+      <ul className={failed ? 'hidden' : 'flex flex-col gap-2.5'}>
         {skills
           ? skills.map((skill) => <SkillRow key={skill.mode} skill={skill} />)
           : availableModes().map((mode) => (

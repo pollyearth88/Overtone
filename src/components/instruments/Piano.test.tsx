@@ -71,9 +71,11 @@ describe('Piano', () => {
         return { x: Number(x), width: Number(width) };
       });
       expect(areas).toHaveLength(5);
-      // 390px screen, 16px gutters, seven white keys of 24 units.
-      const pixels = (390 - 32) / (7 * 24);
-      for (const area of areas) expect(area.width * pixels).toBeGreaterThanOrEqual(44);
+      // 16px gutters, seven white keys of 24 units.
+      for (const screen of [360, 390]) {
+        const pixels = (screen - 32) / (7 * 24);
+        for (const area of areas) expect(area.width * pixels).toBeGreaterThanOrEqual(44);
+      }
       areas.reduce((previous, area) => {
         expect(area.x).toBeGreaterThanOrEqual(previous.x + previous.width);
         return area;

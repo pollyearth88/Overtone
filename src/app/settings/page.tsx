@@ -12,6 +12,7 @@ import { ThemeSetting } from '@/components/settings/ThemeSetting';
 
 export const metadata: Metadata = {
   title: 'Settings — Overtone',
+  description: 'Your account, how drills behave, reminders and appearance.',
 };
 
 const LEGAL_LINKS = [

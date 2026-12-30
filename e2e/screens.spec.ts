@@ -124,6 +124,8 @@ const DRILLS: [name: string, path: string][] = [
   ['drill-chords', '/drill/chords?level=3'],
   ['drill-progressions', '/drill/progressions?level=2'],
   ['drill-dictation', '/drill/dictation?level=1'],
+  ['drill-mixed', '/drill/mixed'],
+  ['drill-focus', '/drill/focus?mode=intervals&items=intervals%3AP5,intervals%3AP8'],
 ];
 
 for (const [name, path] of DRILLS) {
@@ -141,9 +143,8 @@ test('drill feedback and summary look right', async ({ page }) => {
   await page.locator('.grid button:not([disabled])').first().click({ timeout: 30_000 });
   await expect(page.getByRole('status').filter({ hasText: /Correct|Not quite/ })).toBeVisible();
   await page.getByRole('button', { name: 'Hear it again' }).waitFor();
-  await page.screenshot({ path: 'test-results/screens/phone/drill-feedback.png' });
-  await page.setViewportSize(SIZES[1]);
-  await page.screenshot({ path: 'test-results/screens/desktop/drill-feedback.png' });
+  await page.getByRole('button', { name: /^Next/ }).or(page.getByText('2/20')).first().waitFor();
+  await look(page, 'drill-feedback', () => settled(page));
   await page.goto('/drill/chords?level=1');
   await page.getByRole('button', { name: 'End session early' }).click({ timeout: 30_000 });
   await look(page, 'drill-summary-empty', heading(page, 'Session ended'));
@@ -172,8 +173,47 @@ for (const input of ['Piano', 'Fretboard'] as const) {
   });
 }
 
+test('the username picker looks right', async ({ page, context, baseURL }) => {
+  await signInAs(context, await createAccount(null), baseURL!);
+  await page.goto('/auth/username');
+  await look(page, 'username', heading(page, 'One last thing'));
+});
+
+test('the placement result looks right', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('/placement');
+  await page.getByRole('button', { name: 'Start' }).click({ timeout: 30_000 });
+  for (let question = 1; question <= 21; question += 1) {
+    await expect(page.getByText(`${question}/21`, { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole('button', { name: 'Not sure' }).click();
+  }
+  await look(page, 'placement-result', heading(page, 'Your starting levels'));
+});
+
+test('lists that can’t be read say so', async ({ page, context, baseURL }) => {
+  await signInAs(context, await createAccount(uniqueName('refused')), baseURL!);
+  await page.route('**/rest/v1/skill_progress*', (route) =>
+    route.fulfill({ status: 400, json: { code: '42501', message: 'no' } }),
+  );
+  for (const [name, path] of [
+    ['error-home', '/'],
+    ['error-learn', '/learn'],
+    ['error-practice', '/practice'],
+  ] as const) {
+    await page.goto(path);
+    await look(page, name, () =>
+      expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 30_000 }),
+    );
+  }
+  await page.unroute('**/rest/v1/skill_progress*');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('link', { name: 'Start mixed review' })).toBeVisible();
+});
+
 test('signed-in screens look right', async ({ page, context, baseURL }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const names = ['me', 'ann', 'ben'].map(uniqueName);
   const [me, ann, ben] = (await Promise.all(names.map(createAccount))) as [
     TestSession,
@@ -248,6 +288,36 @@ test('signed-in screens look right', async ({ page, context, baseURL }) => {
   await page.goto('/stats?mode=scale-degrees&range=30');
   await look(page, 'stats', () =>
     expect(page.getByRole('link', { name: /Practi[cs]e these/ })).toBeVisible({ timeout: 30_000 }),
+  );
+  // Played: a loss to look at, then one of mine to share.
+  await sql(
+    `insert into public.challenge_results (challenge_id, user_id, score, accuracy, median_ms)
+     values ($1, $2, 610, 0.7, 2400)`,
+    [made!.id, me.user.id],
+  );
+  await page.goto(`/challenge/${made!.id}`);
+  await look(page, 'challenge-result', () =>
+    expect(page.getByTestId('outcome')).toBeVisible({ timeout: 30_000 }),
+  );
+  const [mine] = await sql<{ id: string }>(
+    `with c as (insert into public.challenges (creator_id, mode, level, seed, creator_score)
+       values ($1, 'chords', 1, 'mine', 880) returning id)
+     insert into public.challenge_results (challenge_id, user_id, score, accuracy, median_ms)
+     select id, $1, 880, 1, 1300 from c returning challenge_id as id`,
+    [me.user.id],
+  );
+  await page.goto(`/challenge/${mine!.id}`);
+  await look(page, 'challenge-share', () =>
+    expect(page.getByRole('button', { name: 'Share the link' })).toBeVisible({ timeout: 30_000 }),
+  );
+  await sql(
+    `insert into public.daily_results (date, user_id, score, accuracy, median_ms)
+     values ((now() at time zone 'utc')::date, $1, 710, 0.8, 1900)`,
+    [me.user.id],
+  );
+  await page.goto('/daily');
+  await look(page, 'daily-result', () =>
+    expect(page.getByTestId('daily-rank')).toBeVisible({ timeout: 30_000 }),
   );
   await page.goto('/leaderboard?board=today&filter=friends');
   await look(page, 'leaderboard', () =>

@@ -9,6 +9,7 @@ import { getServerUser } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Sign in — Overtone',
+  description: 'Sign in with an email link or Google to keep your progress and play with friends.',
 };
 
 interface PageProps {

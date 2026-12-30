@@ -55,11 +55,11 @@ const BLACK_W = 15;
 const BLACK_H = 62;
 const LABEL_H = 22;
 /**
- * How wide a black key is to touch: 47px on a 390px phone, against 32px drawn.
+ * How wide a black key is to touch: 45px on a 360px phone, against 29px drawn.
  * Neighbouring black keys are 24 apart, so they never overlap. The white keys
  * give up some of their top, and keep all of the part below.
  */
-const BLACK_HIT_W = 22;
+const BLACK_HIT_W = 23;
 
 interface KeyShape {
   midi: number;

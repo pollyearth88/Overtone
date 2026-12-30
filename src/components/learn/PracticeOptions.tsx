@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { LoadError } from '@/components/ui/LoadError';
 import { Chip } from '@/components/ui/Chip';
 import { PlayIcon, TargetIcon } from '@/components/ui/icons';
 import { getDataStore } from '@/lib/data/activeStore';
@@ -73,17 +74,30 @@ function ModeCard({ skill }: { skill: SkillView }) {
 export function PracticeOptions() {
   const { storeReady, userId } = useAuth();
   const [skills, setSkills] = useState<SkillView[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!storeReady) return;
     let cancelled = false;
-    void loadAllSkillViews(getDataStore()).then((views) => {
-      if (!cancelled) setSkills(views);
-    });
+    void loadAllSkillViews(getDataStore()).then(
+      (views) => {
+        if (cancelled) return;
+        setSkills(views);
+        setFailed(false);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [storeReady, userId]);
+  }, [storeReady, userId, version]);
+
+  if (failed) {
+    return <LoadError what="Your progress" onRetry={() => setVersion((v) => v + 1)} />;
+  }
 
   if (!skills) {
     return <p className="text-muted font-mono text-sm">Loading…</p>;

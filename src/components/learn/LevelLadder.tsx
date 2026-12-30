@@ -7,6 +7,7 @@ import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
+import { LoadError } from '@/components/ui/LoadError';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { CheckIcon, LockIcon, PlayIcon } from '@/components/ui/icons';
 import { getDataStore } from '@/lib/data/activeStore';
@@ -40,22 +41,34 @@ export interface LevelLadderProps {
 export function LevelLadder({ mode }: LevelLadderProps) {
   const definition = getMode(mode);
   const { storeReady, userId } = useAuth();
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   const [view, setView] = useState<{ mode: ModeId; skill: SkillView } | null>(null);
 
   useEffect(() => {
     if (!storeReady) return;
     let cancelled = false;
-    void loadSkillView(getDataStore(), getMode(mode)).then((skill) => {
-      if (!cancelled) setView({ mode, skill });
-    });
+    void loadSkillView(getDataStore(), getMode(mode)).then(
+      (skill) => {
+        if (cancelled) return;
+        setView({ mode, skill });
+        setFailed(false);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [mode, storeReady, userId]);
+  }, [mode, storeReady, userId, version]);
 
   // Tagged with the mode, so switching tabs shows "loading" rather than the
   // previous mode's numbers for a frame.
   const skill = view?.mode === mode ? view.skill : null;
+  if (failed) {
+    return <LoadError what="Your progress" onRetry={() => setVersion((v) => v + 1)} />;
+  }
   if (!skill) {
     return <p className="text-muted font-mono text-sm">Loading progress…</p>;
   }
