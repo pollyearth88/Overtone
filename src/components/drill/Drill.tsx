@@ -288,6 +288,7 @@ export function DrillBody({
             ? title
             : `${title} · level ${level} ${kind === 'test' ? 'test' : 'practice'}`
         }
+        mode={maxLevel === null ? null : (questions[0]?.mode ?? null)}
         level={level}
         maxLevel={maxLevel}
         bestCombo={bestCombo}

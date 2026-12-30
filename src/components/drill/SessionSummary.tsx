@@ -5,19 +5,30 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatPill } from '@/components/ui/StatPill';
-import { CheckIcon, FlameIcon, TargetIcon, ClockIcon, XIcon } from '@/components/ui/icons';
+import {
+  CheckIcon,
+  FlameIcon,
+  TargetIcon,
+  ClockIcon,
+  SwordsIcon,
+  XIcon,
+} from '@/components/ui/icons';
 import {
   levelTestPassMark,
   summariseAnswers,
   weakestItems,
   type BreakdownAnswer,
 } from '@/lib/learning/mastery';
+import { newChallengePath } from '@/lib/challenges/paths';
 import { describeItem } from '@/lib/modes/registry';
+import type { ModeId } from '@/lib/modes/types';
 
 export interface SessionSummaryProps {
   answers: readonly BreakdownAnswer[];
   /** Shown above the title, e.g. `Intervals · level 2 practice`. */
   heading: string;
+  /** `null` in mixed review, which can't be sent to a friend. */
+  mode: ModeId | null;
   level: number;
   /** The mode's last level, or `null` when there is no level test (mixed review). */
   maxLevel: number | null;
@@ -57,6 +68,7 @@ function idOf(grouped: string): string {
 export function SessionSummary({
   answers,
   heading,
+  mode,
   level,
   maxLevel,
   bestCombo,
@@ -175,6 +187,15 @@ export function SessionSummary({
           <Button fullWidth size="lg" variant="outline" onClick={onTakeTest}>
             {isTest ? 'Retake level test' : 'Take level test'}
           </Button>
+        ) : null}
+        {mode ? (
+          <Link
+            href={newChallengePath({ mode, level })}
+            className="border-border hover:bg-track/60 rounded-control flex min-h-13 items-center justify-center gap-2 border px-5 font-medium"
+          >
+            <SwordsIcon className="size-5" />
+            Challenge a friend
+          </Link>
         ) : null}
         <Link
           href="/learn"
