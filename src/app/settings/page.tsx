@@ -5,6 +5,7 @@ import { AccountSetting } from '@/components/settings/AccountSetting';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { DrillSettings } from '@/components/settings/DrillSettings';
 import { PlacementSetting } from '@/components/settings/PlacementSetting';
+import { PrivacySetting } from '@/components/settings/PrivacySetting';
 import { ThemeSetting } from '@/components/settings/ThemeSetting';
 
 export const metadata: Metadata = {
@@ -19,14 +20,13 @@ export default function SettingsPage() {
 
       <div className="mt-5 flex flex-col gap-4">
         <AccountSetting />
+        <PrivacySetting />
         <DrillSettings />
         <ReminderSetting />
         <PlacementSetting />
         <ThemeSetting />
         <DeleteAccount />
       </div>
-
-      <p className="text-muted mt-6 text-xs">Leaderboard privacy arrives with Phase 7.</p>
     </main>
   );
 }
