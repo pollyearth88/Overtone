@@ -8,7 +8,10 @@ import { normaliseUsername, usernameProblem } from '@/lib/auth/types';
 import { newChallengePath } from '@/lib/challenges/paths';
 import { availableModes, modeBySlug, parseModeLevel } from '@/lib/modes/registry';
 
-export const metadata: Metadata = { title: 'Challenge a friend — Overtone' };
+export const metadata: Metadata = {
+  title: 'Challenge a friend — Overtone',
+  description: 'Play ten questions, then send a friend the link to see who does better.',
+};
 
 interface PageProps {
   searchParams: Promise<Record<'mode' | 'level' | 'opponent', string | string[] | undefined>>;

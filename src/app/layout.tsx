@@ -17,12 +17,24 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-jetbrains-mono',
 });
 
+const DESCRIPTION =
+  'Train your ear the way musicians use it. Short daily practice in scale degrees, intervals, chords, progressions and melodies.';
+
 export const metadata: Metadata = {
+  // Vercel sets this to the production domain. Share images need a full address.
+  metadataBase: new URL(
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : 'http://localhost:3000',
+  ),
   title: 'Overtone — ear training for musicians',
-  description:
-    'Functional ear training with honest progress tracking and a daily challenge everyone shares.',
+  description: DESCRIPTION,
   applicationName: 'Overtone',
   appleWebApp: { capable: true, title: 'Overtone' },
+  // Titles and descriptions follow each page's own. The picture is
+  // opengraph-image.png, beside this file.
+  openGraph: { type: 'website', siteName: 'Overtone', locale: 'en_US' },
+  twitter: { card: 'summary_large_image' },
 };
 
 export const viewport: Viewport = {

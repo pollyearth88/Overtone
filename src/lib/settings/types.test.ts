@@ -43,6 +43,7 @@ describe('parseUserSettings', () => {
       cadenceGapMs: 700,
       instrumentLabels: 'solfege' as const,
       answerInput: 'fretboard' as const,
+      haptics: false,
       plays: 'guitar' as const,
       experience: 'some' as const,
     };

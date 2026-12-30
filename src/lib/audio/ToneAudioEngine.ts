@@ -68,14 +68,21 @@ export class ToneAudioEngine implements AudioEngine {
     this.current = options.instrument ?? DEFAULT_INSTRUMENT;
 
     // Warm the module so `unlock()` does not have to wait on the network.
-    if (typeof window !== 'undefined') void this.loadTone();
+    if (typeof window !== 'undefined') void this.loadTone().catch(() => undefined);
   }
 
   private loadTone(): Promise<ToneModule> {
-    this.tonePromise ??= import('tone').then((mod) => {
-      this.tone = mod;
-      return mod;
-    });
+    this.tonePromise ??= import('tone').then(
+      (mod) => {
+        this.tone = mod;
+        return mod;
+      },
+      (cause: unknown) => {
+        // Forget it, or every later try would get this same failure back.
+        this.tonePromise = null;
+        throw cause;
+      },
+    );
     return this.tonePromise;
   }
 

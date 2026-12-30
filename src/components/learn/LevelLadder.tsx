@@ -65,8 +65,8 @@ export function LevelLadder({ mode }: LevelLadderProps) {
   const drill = `/drill/${definition.slug}`;
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card tone="primary">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[2fr_3fr] lg:items-start lg:gap-8">
+      <Card tone="primary" className="lg:sticky lg:top-8">
         <p className="text-primary-fg/80 font-mono text-xs tracking-wide uppercase">
           {definition.name}
         </p>

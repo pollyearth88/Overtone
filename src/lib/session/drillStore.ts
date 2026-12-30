@@ -35,6 +35,7 @@ import { concatEvents, sequenceDuration, type AudioEvent } from '../audio/events
 import type { InstrumentId } from '../audio/instruments';
 import { MAX_RESPONSE_MS, minimumResponseMs } from '../ranked/timing';
 import { getDataStore } from '../data/activeStore';
+import { buzz } from '../haptics';
 import type { DataStore, SkillProgress } from '../data/types';
 import { localDay } from '../streaks/streak';
 import { applyAnswer, applyLevelTest, newSkillProgress, setLevel } from '../learning/progress';
@@ -71,6 +72,18 @@ export type DrillSettings = UserSettings;
 
 /** The fallback, for a session started before settings have hydrated. */
 export const DEFAULT_DRILL_SETTINGS: DrillSettings = DEFAULT_USER_SETTINGS;
+
+/**
+ * Whether a question can be heard.
+ *
+ * - `blocked`: the browser wants a tap before it makes any sound, which happens
+ *   when a drill is opened straight from a link or a reload.
+ * - `failed`: the sounds didn't load. Playing again tries again.
+ */
+export type SoundState = 'ready' | 'loading' | 'blocked' | 'failed';
+
+/** Longest wait for an instrument, on a connection that has gone quiet. */
+const LOAD_TIMEOUT_MS = 20_000;
 
 /** The kinds of session the drill screen can show. */
 export type DrillKind = Extract<
@@ -179,6 +192,7 @@ interface DrillState {
   unlockedLevel: number | null;
 
   isPlaying: boolean;
+  sound: SoundState;
   /** Which part is sounding during a replay, so its slot can light up in time. */
   activePart: number | null;
 
@@ -327,13 +341,58 @@ export const useDrillStore = create<DrillState>((set, getState) => {
     if (getState().activePart !== null) set({ activePart: null });
   };
 
+  /** Unlocks and loads what these events need. False, with `sound` saying why, if it can't. */
+  const prepareSound = async (events: readonly AudioEvent[]): Promise<boolean> => {
+    const engine = getAudioEngine();
+    try {
+      const unlocking = engine.unlock();
+      const activation = typeof navigator === 'undefined' ? undefined : navigator.userActivation;
+      if (activation && !activation.hasBeenActive && !engine.isUnlocked()) {
+        // Unlocking now waits for a tap that may never come, and would then play
+        // on top of whatever that tap started.
+        const opened = await Promise.race([
+          unlocking.then(() => true),
+          new Promise<false>((resolve) => setTimeout(() => resolve(false), 700)),
+        ]);
+        if (!opened) {
+          set({ sound: 'blocked' });
+          return false;
+        }
+      }
+      await unlocking;
+
+      const missing = [
+        ...new Set(events.flatMap((event) => ('instrument' in event ? [event.instrument] : []))),
+      ].filter((id) => id !== undefined && !engine.isInstrumentLoaded(id));
+      if (missing.length > 0) {
+        set({ sound: 'loading' });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            Promise.all(missing.map((id) => id && engine.loadInstrument(id))),
+            new Promise((_, reject) => {
+              timer = setTimeout(() => reject(new Error('Timed out')), LOAD_TIMEOUT_MS);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      set({ sound: 'ready' });
+      return true;
+    } catch {
+      set({ sound: 'failed' });
+      return false;
+    }
+  };
+
   /** Plays events and keeps `isPlaying` honest even if playback throws. */
   const play = async (events: readonly AudioEvent[]) => {
-    const engine = getAudioEngine();
     set({ isPlaying: true });
     try {
-      await engine.unlock();
-      await engine.playSequence(events);
+      if (await prepareSound(events)) await getAudioEngine().playSequence(events);
+    } catch {
+      set({ sound: 'failed' });
     } finally {
       set({ isPlaying: false });
     }
@@ -355,10 +414,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
     const lead = total - sequenceDuration(question.audio) * 1000;
     try {
       // Unlocking and loading take time the user should not be charged for.
-      const engine = getAudioEngine();
-      await engine.unlock();
-      await engine.loadInstrument(question.voicing.instrument);
-      if (!isCurrent()) return;
+      if (!(await prepareSound(events)) || !isCurrent()) return;
       askedAt = now() + lead;
       clearAnswerable();
       answerableTimer = setTimeout(
@@ -490,6 +546,10 @@ export const useDrillStore = create<DrillState>((set, getState) => {
       unlockedChoice: false,
     });
 
+    if (state.settings.haptics) {
+      buzz(hidesFeedback(state.kind) ? 'answered' : result.correct ? 'right' : 'wrong');
+    }
+
     try {
       await persist(getDataStore(), question, units);
     } catch {
@@ -570,11 +630,12 @@ export const useDrillStore = create<DrillState>((set, getState) => {
     });
 
     // Warm the instruments this session will use, so the first question does
-    // not sit silent while samples arrive.
+    // not sit silent while samples arrive. One that fails here gets another try,
+    // and says so if that fails too, when a question needs it.
     const engine = getAudioEngine();
     await Promise.all(
       [...new Set(questions.map((question) => question.voicing.instrument))].map((id) =>
-        engine.loadInstrument(id),
+        engine.loadInstrument(id).catch(() => undefined),
       ),
     );
   };
@@ -589,6 +650,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
     progressByMode: {},
     progress: null,
     isPlaying: false,
+    sound: 'ready',
     ...freshSession,
 
     async start(options) {
@@ -896,7 +958,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
       clearAutoAdvance();
       clearPartTimers();
       getAudioEngine().stopAll();
-      set({ ...freshSession, phase: 'idle', isPlaying: false });
+      set({ ...freshSession, phase: 'idle', isPlaying: false, sound: 'ready' });
     },
   };
 });

@@ -19,7 +19,11 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const mode = modeBySlug((await params).mode);
-  return { title: `${mode?.name ?? 'Drill'} — Overtone` };
+  if (!mode) return {};
+  return {
+    title: `${mode.name} — Overtone`,
+    description: `Practise ${mode.name.toLowerCase()} by ear, with real instruments and levels that grow with you.`,
+  };
 }
 
 /**

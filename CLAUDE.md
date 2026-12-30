@@ -53,10 +53,9 @@ pnpm db:types       # regenerate src/lib/supabase/database.types.ts
 pnpm rls:check      # end-to-end RLS proof with two real users
 ```
 
-`/dev/sound` is a hidden bench for auditioning the audio engine — instruments,
-cadences, degrees, chords, noise bursts and a real generated question. Not linked
-from the app, `noindex`, but left reachable on deploys so it can be checked on a
-real phone.
+`/dev/sound` is a bench for auditioning the audio engine: instruments, cadences,
+degrees, chords, noise bursts and a real generated question. It exists only under
+`pnpm dev`: files named `page.dev.tsx` aren't pages in a production build.
 
 ## Folder layout
 

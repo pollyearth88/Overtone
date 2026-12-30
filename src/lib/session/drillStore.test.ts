@@ -734,6 +734,66 @@ describe('the drill session', () => {
     });
   });
 
+  describe('when the sound won’t play', () => {
+    const begin = () =>
+      useDrillStore.getState().start({ level: 1, kind: 'practice', seed: 'quiet' });
+
+    it('says the sound failed, keeps the session, and recovers on another try', async () => {
+      engine.isInstrumentLoaded.mockReturnValue(false);
+      engine.loadInstrument.mockRejectedValue(new Error('offline'));
+      try {
+        await begin();
+        expect(useDrillStore.getState().phase).toBe('asking');
+        await useDrillStore.getState().playQuestion();
+        expect(useDrillStore.getState()).toMatchObject({ sound: 'failed', isPlaying: false });
+        expect(engine.playSequence).not.toHaveBeenCalled();
+
+        engine.loadInstrument.mockResolvedValue(undefined);
+        await useDrillStore.getState().playQuestion();
+        expect(useDrillStore.getState().sound).toBe('ready');
+        expect(engine.playSequence).toHaveBeenCalledTimes(1);
+      } finally {
+        engine.isInstrumentLoaded.mockReturnValue(true);
+        engine.loadInstrument.mockResolvedValue(undefined);
+      }
+    });
+
+    it('gives up on a load that never finishes', async () => {
+      await begin();
+      engine.isInstrumentLoaded.mockReturnValue(false);
+      engine.loadInstrument.mockReturnValue(new Promise(() => undefined));
+      vi.useFakeTimers();
+      try {
+        const playing = useDrillStore.getState().playQuestion();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(useDrillStore.getState().sound).toBe('loading');
+        await vi.advanceTimersByTimeAsync(20_000);
+        await playing;
+        expect(useDrillStore.getState().sound).toBe('failed');
+      } finally {
+        vi.useRealTimers();
+        engine.isInstrumentLoaded.mockReturnValue(true);
+        engine.loadInstrument.mockResolvedValue(undefined);
+      }
+    });
+
+    it('asks for a tap instead of queueing sound behind one', async () => {
+      await begin();
+      vi.stubGlobal('navigator', { userActivation: { hasBeenActive: false } });
+      engine.isUnlocked.mockReturnValue(false);
+      engine.unlock.mockReturnValue(new Promise(() => undefined));
+      try {
+        await useDrillStore.getState().playQuestion();
+        expect(useDrillStore.getState()).toMatchObject({ sound: 'blocked', isPlaying: false });
+        expect(engine.playSequence).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+        engine.isUnlocked.mockReturnValue(true);
+        engine.unlock.mockResolvedValue(undefined);
+      }
+    });
+  });
+
   describe('mixed review', () => {
     it('opens one session per mode and records each answer under its own mode', async () => {
       const store = getDataStore();

@@ -94,7 +94,7 @@ export function PracticeOptions() {
   const dueTotal = reviewing.reduce((sum, skill) => sum + skill.dueItemKeys.length, 0);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
       <Card tone="primary">
         <p className="text-primary-fg/80 font-mono text-xs tracking-wide uppercase">Mixed review</p>
         <p className="mt-1 text-lg font-semibold">
@@ -123,7 +123,7 @@ export function PracticeOptions() {
         <ModeCard key={skill.mode} skill={skill} />
       ))}
 
-      <p className="text-muted text-xs">
+      <p className="text-muted text-xs lg:col-span-2">
         Pick a different level from the{' '}
         <Link href="/learn" className="underline">
           Learn

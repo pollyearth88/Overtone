@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { LeaderboardFull } from '@/components/social/LeaderboardFull';
 import { ChevronRightIcon } from '@/components/ui/icons';
 
-export const metadata: Metadata = { title: 'Leaderboards — Overtone' };
+export const metadata: Metadata = {
+  title: 'Leaderboards — Overtone',
+  description: 'Daily challenge scores for today, this week and all time.',
+};
 
 export default function LeaderboardPage() {
   return (

@@ -60,6 +60,8 @@ export interface UserSettings {
   instrumentLabels: InstrumentLabelMode;
   /** Buttons, piano or fretboard, for the modes that allow an instrument. */
   answerInput: AnswerInput;
+  /** A small buzz on answering, where the device can. */
+  haptics: boolean;
 }
 
 /**
@@ -78,6 +80,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = {
   cadenceGapMs: 550,
   instrumentLabels: 'degrees',
   answerInput: 'buttons',
+  haptics: true,
 };
 
 function oneOf<T extends string, F extends T | null>(
@@ -141,6 +144,7 @@ export function parseUserSettings(raw: unknown): UserSettings {
       DEFAULT_USER_SETTINGS.instrumentLabels,
     ),
     answerInput: oneOf(ANSWER_INPUTS, input.answerInput, DEFAULT_USER_SETTINGS.answerInput),
+    haptics: typeof input.haptics === 'boolean' ? input.haptics : DEFAULT_USER_SETTINGS.haptics,
   };
 }
 
@@ -158,6 +162,7 @@ export function serialiseUserSettings(settings: UserSettings): {
   cadenceGapMs: number;
   instrumentLabels: InstrumentLabelMode;
   answerInput: AnswerInput;
+  haptics: boolean;
 } {
   return {
     plays: settings.plays,
@@ -168,6 +173,7 @@ export function serialiseUserSettings(settings: UserSettings): {
     cadenceGapMs: settings.cadenceGapMs,
     instrumentLabels: settings.instrumentLabels,
     answerInput: settings.answerInput,
+    haptics: settings.haptics,
   };
 }
 
@@ -181,6 +187,7 @@ export function sameUserSettings(a: UserSettings, b: UserSettings): boolean {
     a.cadenceGapMs === b.cadenceGapMs &&
     a.instrumentLabels === b.instrumentLabels &&
     a.answerInput === b.answerInput &&
+    a.haptics === b.haptics &&
     a.instruments.length === b.instruments.length &&
     a.instruments.every((id) => b.instruments.includes(id))
   );

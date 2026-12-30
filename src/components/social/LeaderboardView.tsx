@@ -196,7 +196,7 @@ export function LeaderboardView({
                 className={
                   compact
                     ? undefined
-                    : 'sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10'
+                    : 'sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 lg:bottom-4'
                 }
               >
                 <LeaderboardMyPlace

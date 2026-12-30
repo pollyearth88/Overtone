@@ -14,6 +14,7 @@
 
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/cn';
+import { supportsHaptics } from '@/lib/haptics';
 import { INSTRUMENTS, INSTRUMENT_IDS } from '@/lib/audio/instruments';
 import { toggleInstrument, useSettingsStore } from '@/lib/settings/store';
 import {
@@ -219,6 +220,16 @@ export function DrillSettings() {
             range={CADENCE_GAP_MS_RANGE}
             onChange={(cadenceGapMs) => update({ cadenceGapMs })}
           />
+
+          {supportsHaptics() ? (
+            <Toggle
+              id="haptics"
+              label="Vibrate on answers"
+              description="A light buzz when you answer, and a longer one when it’s wrong."
+              checked={settings.haptics}
+              onChange={(haptics) => update({ haptics })}
+            />
+          ) : null}
         </div>
       </Card>
 

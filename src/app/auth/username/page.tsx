@@ -8,6 +8,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Choose a username — Overtone',
+  description: 'The name other players see on leaderboards and challenges.',
+  robots: { index: false },
 };
 
 interface PageProps {

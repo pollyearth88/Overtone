@@ -14,10 +14,16 @@ export default function HomePage() {
       <OnboardingGate />
       <AppHeader />
 
-      <main id="main" className="mt-6 flex flex-col gap-6">
-        <Greeting />
-        <DailyChallengeCard />
-        <ReminderOffer />
+      <main
+        id="main"
+        data-wide
+        className="mt-6 grid gap-6 lg:-mt-8 lg:grid-cols-2 lg:items-start lg:gap-x-10"
+      >
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
+          <Greeting />
+          <DailyChallengeCard />
+          <ReminderOffer />
+        </div>
         <SkillList />
         <FriendChallengeRow />
       </main>

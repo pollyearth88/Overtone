@@ -29,7 +29,7 @@ export function AppUpdate() {
   return (
     <div
       role="status"
-      className="bg-surface border-border rounded-card fixed inset-x-4 bottom-24 z-30 mx-auto flex max-w-[448px] items-center gap-2 border p-3 pl-4 shadow-lg"
+      className="bg-surface border-border rounded-card fixed inset-x-4 bottom-24 z-30 mx-auto flex max-w-[448px] items-center gap-2 border p-3 pl-4 shadow-lg lg:right-6 lg:bottom-6 lg:left-auto"
     >
       <p className="flex-1 text-sm">A new version is ready.</p>
       <Button variant="ghost" onClick={() => setLater(true)}>

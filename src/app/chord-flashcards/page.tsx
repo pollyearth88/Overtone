@@ -5,6 +5,7 @@ import { ChordFlashcards } from '@/components/flashcards/ChordFlashcards';
 
 export const metadata: Metadata = {
   title: 'Chord Flashcards — Overtone',
+  description: 'See a chord name, play it on your instrument, then check the notes.',
 };
 
 /**

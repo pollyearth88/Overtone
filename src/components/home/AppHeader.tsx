@@ -14,9 +14,12 @@ export function AppHeader() {
 
   return (
     <header className="flex items-center justify-between gap-3">
-      <Wordmark />
+      {/* The side navigation has it from 1024px. */}
+      <div className="lg:hidden">
+        <Wordmark />
+      </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 lg:ml-auto">
         <StreakPill streak={streak} />
         {/* size md keeps the link at the 44px minimum touch target */}
         <Avatar initials={initialsFor(profile)} label="Open settings" href="/settings" />

@@ -3,29 +3,11 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/cn';
-import { BookIcon, CardsIcon, ChartIcon, TargetIcon, TrophyIcon, type IconProps } from './icons';
-
-interface Tab {
-  href: string;
-  label: string;
-  /** Accessible name when the visible label is shortened to fit. Must contain `label`. */
-  name?: string;
-  Icon: (props: IconProps) => React.JSX.Element;
-  /** Screens elsewhere in the address that belong to this tab. */
-  also?: readonly string[];
-}
-
-const TABS: readonly Tab[] = [
-  { href: '/learn', label: 'Learn', Icon: BookIcon },
-  { href: '/practice', label: 'Practice', Icon: TargetIcon },
-  { href: '/chord-flashcards', label: 'Flashcards', name: 'Chord Flashcards', Icon: CardsIcon },
-  { href: '/play', label: 'Play', Icon: TrophyIcon, also: ['/leaderboard'] },
-  { href: '/stats', label: 'Stats', Icon: ChartIcon },
-];
+import { TABS, isActiveTab } from './tabs';
 
 /**
- * Bottom tab bar. Fixed to the viewport but constrained to the app column so
- * it stays under the 480px shell on desktop.
+ * Bottom tab bar, on anything narrower than a desktop. `SideNav` takes over from
+ * there.
  */
 export function TabBar() {
   const pathname = usePathname();
@@ -33,13 +15,12 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="bg-surface/95 border-border fixed inset-x-0 bottom-0 z-20 border-t backdrop-blur-sm"
+      className="bg-surface/95 border-border fixed inset-x-0 bottom-0 z-20 border-t backdrop-blur-sm lg:hidden"
     >
       <ul className="mx-auto flex w-full max-w-[480px] items-stretch pb-[env(safe-area-inset-bottom)]">
-        {TABS.map(({ href, label, name, Icon, also = [] }) => {
-          const active = [href, ...also].some(
-            (path) => pathname === path || pathname.startsWith(`${path}/`),
-          );
+        {TABS.map((tab) => {
+          const { href, label, name, Icon } = tab;
+          const active = isActiveTab(tab, pathname);
 
           return (
             <li key={href} className="flex-1">
