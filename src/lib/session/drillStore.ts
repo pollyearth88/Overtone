@@ -33,7 +33,7 @@ import { create } from 'zustand';
 import { getAudioEngine } from '../audio/ToneAudioEngine';
 import { concatEvents, sequenceDuration, type AudioEvent } from '../audio/events';
 import type { InstrumentId } from '../audio/instruments';
-import { MAX_RESPONSE_MS, minimumResponseMs } from '../daily/timing';
+import { MAX_RESPONSE_MS, minimumResponseMs } from '../ranked/timing';
 import { getDataStore } from '../data/activeStore';
 import type { DataStore, SkillProgress } from '../data/types';
 import { localDay } from '../streaks/streak';
@@ -73,14 +73,22 @@ export type DrillSettings = UserSettings;
 export const DEFAULT_DRILL_SETTINGS: DrillSettings = DEFAULT_USER_SETTINGS;
 
 /** The kinds of session the drill screen can show. */
-export type DrillKind = Extract<SessionKind, 'practice' | 'test' | 'daily' | 'placement'>;
+export type DrillKind = Extract<
+  SessionKind,
+  'practice' | 'test' | 'daily' | 'challenge' | 'placement'
+>;
 
 /** What "Not sure" records. Never a real choice id, so it can only be a miss. */
 export const UNSURE_ID = 'unsure';
 
+/** Kinds scored on speed, against the server's idea of a possible time. */
+export function isTimed(kind: SessionKind): boolean {
+  return kind === 'daily' || kind === 'challenge';
+}
+
 /**
- * Only practice and tests move levels and review boxes. The daily challenge
- * asks the whole of a level the user may not be on, and placement goes looking
+ * Only practice and tests move levels and review boxes. The daily and friend
+ * challenges ask the whole of a level the user may not be on, and placement goes looking
  * for the point where they fail; feeding either into the adaptive window or
  * Leitner would set real progress back.
  */
@@ -151,7 +159,7 @@ interface DrillState {
   results: readonly QuestionResult[];
   /** Questions in the whole session, including any not chosen yet. */
   total: number;
-  /** False while a timed (daily) question has not sounded enough to be answerable. */
+  /** False while a timed (daily or challenge) question has not sounded enough to be answerable. */
   answerable: boolean;
   /** Slots entered so far on a multi-part question. */
   pending: readonly string[];
@@ -177,7 +185,7 @@ interface DrillState {
   start(options: StartOptions): Promise<void>;
   /**
    * Starts a session from questions someone else generated: mixed review, the
-   * daily challenge, placement. Opens one session record per mode.
+   * daily, a friend challenge, placement. Opens one session record per mode.
    */
   startWith(prepared: PreparedSession, options: PreparedOptions): Promise<void>;
   /** Plays the reference (if the question auto-plays it) then the question. */
@@ -332,7 +340,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
   };
 
   /**
-   * Plays a daily question and times it from the moment the question itself
+   * Plays a timed question and times it from the moment the question itself
    * sounds. Practice times from when the sound *stops*, which would score
    * someone who answers during the note as slower than someone who waits. The
    * server also needs a clock with a hard floor: nobody can answer before the
@@ -463,12 +471,11 @@ export const useDrillStore = create<DrillState>((set, getState) => {
   const grade = async (question: Question, chosen: readonly string[]) => {
     const state = getState();
     const elapsed = Math.max(0, Math.round(now() - askedAt));
-    // The daily's floor and ceiling are what the server enforces. Playback that
+    // A timed set's floor and ceiling are what the server enforces. Playback that
     // failed or a tab left open overnight must not void an honest attempt.
-    const responseMs =
-      state.kind === 'daily'
-        ? Math.min(MAX_RESPONSE_MS, Math.max(minimumResponseMs(question), elapsed))
-        : elapsed;
+    const responseMs = isTimed(state.kind)
+      ? Math.min(MAX_RESPONSE_MS, Math.max(minimumResponseMs(question), elapsed))
+      : elapsed;
     const result = scoreQuestion(question, chosen, responseMs);
     const units = unitsOf(result);
     const combo = result.correct ? state.combo + 1 : 0;
@@ -676,7 +683,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
         answers: resume.flatMap(unitsOf),
         combo: streakOf.current,
         bestCombo: streakOf.best,
-        answerable: kind !== 'daily',
+        answerable: !isTimed(kind),
       });
       try {
         await begin(
@@ -704,7 +711,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
 
       const events = questionPlayback(question, getState().settings.cadenceGapMs / 1000);
 
-      if (getState().kind === 'daily') {
+      if (isTimed(getState().kind)) {
         await playTimed(question, events);
         return;
       }
@@ -821,7 +828,7 @@ export const useDrillStore = create<DrillState>((set, getState) => {
         lastAnswer: null,
         pending: [],
         unlockedChoice: false,
-        answerable: state.kind !== 'daily',
+        answerable: !isTimed(state.kind),
       });
     },
 

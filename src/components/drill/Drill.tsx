@@ -173,7 +173,7 @@ export interface DrillBodyProps {
   title: string;
   level: number;
   kind: DrillKind;
-  /** `null` for a session with no level test (mixed review, daily, placement). */
+  /** `null` for a session with no level test (mixed review, daily, challenge, placement). */
   maxLevel: number | null;
   /** Shown instead of the practice summary when the session ends. */
   summary?: ReactNode;
@@ -516,6 +516,10 @@ export function DrillBody({
         ) : kind === 'daily' ? (
           <p className="text-muted text-center text-xs">
             One attempt a day. Faster right answers score more.
+          </p>
+        ) : kind === 'challenge' ? (
+          <p className="text-muted text-center text-xs">
+            One attempt. Faster right answers score more.
           </p>
         ) : kind === 'test' ? (
           <p className="text-muted text-center text-xs">No feedback during a test</p>

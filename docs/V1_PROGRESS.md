@@ -11,8 +11,8 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 
 ## Part 1: social
 
-- [ ] 1. Close the write gaps
-- [ ] 2. Fixed question sets shared by daily and challenges
+- [x] 1. Close the write gaps
+- [x] 2. Fixed question sets shared by daily and challenges
 - [ ] 3. Creating a challenge
 - [ ] 4. Playing a challenge
 - [ ] 5. Results and rematch

@@ -1,38 +1,14 @@
 /**
  * The daily challenge as data: which day it is, what that day asks, and the ten
  * questions it comes to.
- *
- * `dailyQuestions` is the one place a challenge becomes questions. The screen
- * and the scoring route both call it, which is what makes "graded on the
- * server" mean the questions the user actually heard. Nothing user-specific may
- * reach it: not their instruments, not what they have unlocked.
  */
 
-import type { InstrumentId } from '../audio/instruments';
-import { getMode } from '../modes/registry';
 import { MODE_IDS, type ModeId, type Question } from '../modes/types';
+import { FIXED_SET_LENGTH, fixedQuestions, type FixedSet } from '../ranked/fixedSet';
 
-export const DAILY_QUESTION_COUNT = 10;
-
-/**
- * Written out rather than `INSTRUMENT_IDS`, so adding an instrument to the app
- * is a deliberate change to the daily set too.
- */
-export const DAILY_INSTRUMENTS: readonly InstrumentId[] = [
-  'piano',
-  'guitar-acoustic',
-  'guitar-electric',
-  'cello',
-  'flute',
-];
-
-export interface DailyChallenge {
+export interface DailyChallenge extends FixedSet {
   /** UTC date, `YYYY-MM-DD`. */
   date: string;
-  mode: ModeId;
-  level: number;
-  seed: string;
-  questionCount: number;
 }
 
 /** Levels each mode rotates through. Mirrors `daily_challenge_spec()` in SQL. */
@@ -67,18 +43,12 @@ export function localDailyChallenge(date: string): DailyChallenge {
     date,
     ...dailySpec(date),
     seed: `daily-${date}`,
-    questionCount: DAILY_QUESTION_COUNT,
+    questionCount: FIXED_SET_LENGTH,
   };
 }
 
 export function dailyQuestions(challenge: DailyChallenge): Question[] {
-  return getMode(challenge.mode).generator.generate({
-    seed: challenge.seed,
-    level: challenge.level,
-    count: challenge.questionCount,
-    kind: 'daily',
-    settings: { instruments: DAILY_INSTRUMENTS },
-  }).questions;
+  return fixedQuestions(challenge, 'daily');
 }
 
 /** Milliseconds until the next UTC midnight. */

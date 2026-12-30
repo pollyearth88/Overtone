@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { dailyQuestions, type DailyChallenge } from '../daily/challenge';
-import { minimumResponseMs } from '../daily/timing';
+import { minimumResponseMs } from '../ranked/timing';
 import { submitDaily, type DailyResultRow, type DailySubmitDeps } from './dailySubmit';
 
 const challenge: DailyChallenge = {

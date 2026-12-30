@@ -5,12 +5,8 @@
  */
 
 import { dailyQuestions, utcDate, type DailyChallenge } from '../daily/challenge';
-import {
-  InvalidSubmissionError,
-  parseSubmission,
-  scoreDaily,
-  type DailyAnswer,
-} from '../daily/score';
+import { parseSubmission } from '../daily/submission';
+import { InvalidSubmissionError, scoreAttempt, type AttemptAnswer } from '../ranked/score';
 
 /** An attempt started before midnight UTC can still be posted this long after. */
 export const GRACE_MS = 60 * 60 * 1000;
@@ -21,7 +17,7 @@ export interface DailyResultRow {
   score: number;
   accuracy: number;
   medianMs: number;
-  answers: readonly DailyAnswer[];
+  answers: readonly AttemptAnswer[];
 }
 
 export interface DailySubmitDeps {
@@ -60,7 +56,7 @@ export async function submitDaily(
     const challenge = await deps.challenge(date);
     if (!challenge) return refuse(410, 'closed', 'There is no challenge for that day.');
 
-    const { score, accuracy, medianMs } = scoreDaily(dailyQuestions(challenge), answers);
+    const { score, accuracy, medianMs } = scoreAttempt(dailyQuestions(challenge), answers);
     const outcome = await deps.insert({ date, userId, score, accuracy, medianMs, answers });
     if (outcome === 'duplicate') {
       return refuse(409, 'already-played', 'You’ve already played today’s challenge.');

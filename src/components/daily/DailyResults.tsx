@@ -17,7 +17,7 @@ import {
   type DailyStanding,
   type PostOutcome,
 } from '@/lib/daily/client';
-import { scoreDaily, type DailyScore } from '@/lib/daily/score';
+import { scoreAttempt, type AttemptScore } from '@/lib/ranked/score';
 import { shareText } from '@/lib/daily/share';
 import { getMode } from '@/lib/modes/registry';
 
@@ -32,10 +32,10 @@ const PROBLEMS: Partial<Record<Posting, string>> = {
 };
 
 /** The score this device can work out for itself, with the server's own function. */
-function localScore(challenge: DailyChallenge, attempt: DailyAttempt | null): DailyScore | null {
+function localScore(challenge: DailyChallenge, attempt: DailyAttempt | null): AttemptScore | null {
   if (!attempt || !isFinished(attempt, challenge)) return null;
   try {
-    return scoreDaily(dailyQuestions(challenge), toAnswers(attempt.results));
+    return scoreAttempt(dailyQuestions(challenge), toAnswers(attempt.results));
   } catch {
     return null;
   }

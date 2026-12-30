@@ -1,5 +1,5 @@
 /**
- * Reading and scoring a daily submission.
+ * Reading and scoring an attempt at a fixed set: the daily or a friend challenge.
  *
  * Pure, and used on both sides: the server's result is the one that counts,
  * and the screen uses the same function to show a score to someone who isn't
@@ -19,16 +19,11 @@ export const FULL_SPEED_MS = 1000;
 /** No speed bonus from here on, per scored part. */
 export const NO_SPEED_MS = 8000;
 
-export interface DailyAnswer {
+export interface AttemptAnswer {
   /** One id per scored part, in order. */
   chosen: readonly string[];
   /** From when the question began to sound. */
   responseMs: number;
-}
-
-export interface DailySubmission {
-  date: string;
-  answers: DailyAnswer[];
 }
 
 export class InvalidSubmissionError extends Error {
@@ -42,7 +37,12 @@ function invalid(message: string): never {
   throw new InvalidSubmissionError(message);
 }
 
-function record(value: unknown, what: string, keys: readonly string[]): Record<string, unknown> {
+/** An object with these keys and no others. */
+export function strictRecord(
+  value: unknown,
+  what: string,
+  keys: readonly string[],
+): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     invalid(`${what} must be an object`);
   }
@@ -53,34 +53,28 @@ function record(value: unknown, what: string, keys: readonly string[]): Record<s
   return value as Record<string, unknown>;
 }
 
-/** Checks the shape of a request body. Whether the answers are *possible* is `scoreDaily`'s job. */
-export function parseSubmission(body: unknown): DailySubmission {
-  const input = record(body, 'The submission', ['date', 'answers']);
-  const { date, answers } = input;
-  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) invalid('date is not a date');
+/** Checks the shape of a list of answers. Whether they are *possible* is `scoreAttempt`'s job. */
+export function parseAnswers(answers: unknown): AttemptAnswer[] {
   if (!Array.isArray(answers) || answers.length > 50) invalid('answers must be a list');
 
-  return {
-    date,
-    answers: answers.map((raw: unknown, index) => {
-      const answer = record(raw, `Answer ${index + 1}`, ['chosen', 'responseMs']);
-      const { chosen, responseMs } = answer;
-      if (
-        !Array.isArray(chosen) ||
-        chosen.length > 16 ||
-        !chosen.every((id): id is string => typeof id === 'string' && id.length <= 32)
-      ) {
-        invalid(`Answer ${index + 1} has no valid choices`);
-      }
-      if (typeof responseMs !== 'number' || !Number.isInteger(responseMs)) {
-        invalid(`Answer ${index + 1} has no valid time`);
-      }
-      return { chosen, responseMs };
-    }),
-  };
+  return answers.map((raw: unknown, index) => {
+    const answer = strictRecord(raw, `Answer ${index + 1}`, ['chosen', 'responseMs']);
+    const { chosen, responseMs } = answer;
+    if (
+      !Array.isArray(chosen) ||
+      chosen.length > 16 ||
+      !chosen.every((id): id is string => typeof id === 'string' && id.length <= 32)
+    ) {
+      invalid(`Answer ${index + 1} has no valid choices`);
+    }
+    if (typeof responseMs !== 'number' || !Number.isInteger(responseMs)) {
+      invalid(`Answer ${index + 1} has no valid time`);
+    }
+    return { chosen, responseMs };
+  });
 }
 
-export interface DailyScore {
+export interface AttemptScore {
   /** 0 to 1000 for ten questions. */
   score: number;
   /** 0-1, over scored parts. */
@@ -106,10 +100,10 @@ function speedFactor(question: Question, responseMs: number, parts: number): num
  * that could not have come from playing: a missing answer, a choice that was
  * not offered, or a time before the last note had sounded.
  */
-export function scoreDaily(
+export function scoreAttempt(
   questions: readonly Question[],
-  answers: readonly DailyAnswer[],
-): DailyScore {
+  answers: readonly AttemptAnswer[],
+): AttemptScore {
   if (answers.length !== questions.length) invalid('Every question needs an answer');
 
   let score = 0;

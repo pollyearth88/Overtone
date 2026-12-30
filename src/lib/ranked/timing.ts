@@ -1,5 +1,6 @@
 /**
- * What counts as a possible answer time for a daily question.
+ * What counts as a possible answer time on a timed question, in the daily or a
+ * friend challenge.
  *
  * Shared by the drill, which won't accept an answer before the floor, and the
  * server, which rejects a submission that claims one. Times are measured from

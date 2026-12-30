@@ -665,7 +665,7 @@ describe('the drill session', () => {
     }
 
     it('takes no answer until the last note has sounded, then times from the first', async () => {
-      const { minimumResponseMs } = await import('../daily/timing');
+      const { minimumResponseMs } = await import('../ranked/timing');
       const questions = await startDaily();
       const floor = minimumResponseMs(questions[0]!);
 

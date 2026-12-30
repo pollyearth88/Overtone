@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { MODE_IDS } from '../modes/types';
 import {
-  DAILY_QUESTION_COUNT,
   dailyQuestions,
   dailySpec,
   formatCountdown,
@@ -11,9 +10,11 @@ import {
   utcDate,
   type DailyChallenge,
 } from './challenge';
-import { InvalidSubmissionError, parseSubmission, scoreDaily, type DailyAnswer } from './score';
+import { FIXED_SET_LENGTH } from '../ranked/fixedSet';
+import { InvalidSubmissionError, scoreAttempt, type AttemptAnswer } from '../ranked/score';
+import { parseSubmission } from './submission';
 import { shareText } from './share';
-import { HUMAN_REACTION_MS, MAX_RESPONSE_MS, minimumResponseMs } from './timing';
+import { HUMAN_REACTION_MS, MAX_RESPONSE_MS, minimumResponseMs } from '../ranked/timing';
 
 /** One challenge per mode. */
 const challenges: DailyChallenge[] = MODE_IDS.map((mode) => ({
@@ -21,10 +22,10 @@ const challenges: DailyChallenge[] = MODE_IDS.map((mode) => ({
   mode,
   level: 2,
   seed: 'daily-2026-12-29-abc',
-  questionCount: DAILY_QUESTION_COUNT,
+  questionCount: FIXED_SET_LENGTH,
 }));
 
-function perfect(challenge: DailyChallenge, extraMs = 0): DailyAnswer[] {
+function perfect(challenge: DailyChallenge, extraMs = 0): AttemptAnswer[] {
   return dailyQuestions(challenge).map((question) => ({
     chosen: question.parts?.map((part) => part.correctChoiceId) ?? [question.correctChoiceId],
     responseMs: minimumResponseMs(question) + extraMs,
@@ -74,22 +75,22 @@ describe('the UTC day', () => {
   });
 });
 
-describe('scoreDaily', () => {
+describe('scoreAttempt', () => {
   it.each(challenges)('gives 1000 for a perfect, quick $mode run', (challenge) => {
-    const result = scoreDaily(dailyQuestions(challenge), perfect(challenge));
+    const result = scoreAttempt(dailyQuestions(challenge), perfect(challenge));
     expect(result.score).toBe(1000);
     expect(result.accuracy).toBe(1);
   });
 
   it('pays 70 a question for right but slow', () => {
     const slow = perfect(challenges[0]!, 60_000);
-    expect(scoreDaily(dailyQuestions(challenges[0]!), slow).score).toBe(700);
+    expect(scoreAttempt(dailyQuestions(challenges[0]!), slow).score).toBe(700);
   });
 
   it('falls evenly between quick and slow', () => {
     // Halfway from 1s to 8s.
     const middling = perfect(challenges[0]!, 4500);
-    expect(scoreDaily(dailyQuestions(challenges[0]!), middling).score).toBe(850);
+    expect(scoreAttempt(dailyQuestions(challenges[0]!), middling).score).toBe(850);
   });
 
   it('gives nothing for a quick wrong answer', () => {
@@ -97,7 +98,7 @@ describe('scoreDaily', () => {
     const answers = perfect(challenges[0]!);
     const wrong = questions[0]!.choices.find((c) => c.id !== questions[0]!.correctChoiceId)!;
     answers[0] = { ...answers[0]!, chosen: [wrong.id] };
-    const result = scoreDaily(questions, answers);
+    const result = scoreAttempt(questions, answers);
     expect(result.score).toBe(900);
     expect(result.accuracy).toBeCloseTo(0.9);
     expect(result.marks[0]).toBe(0);
@@ -110,7 +111,7 @@ describe('scoreDaily', () => {
     const chosen = [...answers[0]!.chosen];
     chosen[1] = questions[0]!.choices.find((c) => c.id !== chosen[1])!.id;
     answers[0] = { ...answers[0]!, chosen };
-    const result = scoreDaily(questions, answers);
+    const result = scoreAttempt(questions, answers);
     expect(result.marks[0]).toBe(0.75);
     expect(result.score).toBe(900 + Math.round(70 * 0.75));
   });
@@ -120,7 +121,7 @@ describe('scoreDaily', () => {
     const at = (responseMs: number) => {
       const answers = perfect(challenges[1]!);
       answers[3] = { ...answers[3]!, responseMs };
-      return () => scoreDaily(questions, answers);
+      return () => scoreAttempt(questions, answers);
     };
     // An interval can't be named before its second note.
     expect(minimumResponseMs(questions[3]!)).toBeGreaterThan(HUMAN_REACTION_MS);
@@ -135,9 +136,9 @@ describe('scoreDaily', () => {
     const questions = dailyQuestions(challenges[0]!);
     const answers = perfect(challenges[0]!);
     const swap = (chosen: string[]) => [{ ...answers[0]!, chosen }, ...answers.slice(1)];
-    expect(() => scoreDaily(questions, answers.slice(1))).toThrow(InvalidSubmissionError);
-    expect(() => scoreDaily(questions, swap(['nope']))).toThrow(/not one of the choices/);
-    expect(() => scoreDaily(questions, swap([]))).toThrow(/number of parts/);
+    expect(() => scoreAttempt(questions, answers.slice(1))).toThrow(InvalidSubmissionError);
+    expect(() => scoreAttempt(questions, swap(['nope']))).toThrow(/not one of the choices/);
+    expect(() => scoreAttempt(questions, swap([]))).toThrow(/number of parts/);
   });
 });
 

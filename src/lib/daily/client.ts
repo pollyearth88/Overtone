@@ -4,7 +4,7 @@ import { getSupabaseBrowserClient } from '../supabase/client';
 import { isSupabaseConfigured } from '../supabase/env';
 import { localDailyChallenge, utcDate, type DailyChallenge } from './challenge';
 import { toDailyChallenge } from './rows';
-import type { DailyAnswer } from './score';
+import type { AttemptAnswer } from '../ranked/score';
 
 export interface DailyStanding {
   score: number;
@@ -61,7 +61,7 @@ export type PostOutcome =
 
 export async function postDaily(
   date: string,
-  answers: readonly DailyAnswer[],
+  answers: readonly AttemptAnswer[],
 ): Promise<PostOutcome> {
   let response: Response;
   try {
