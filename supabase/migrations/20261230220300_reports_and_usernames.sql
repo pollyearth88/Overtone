@@ -33,6 +33,7 @@ declare
   them uuid := private.user_by_name(target);
 begin
   if them is null or them = me then return 'not-found'; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(me::text, 2));
   if (
     select count(*) from public.reports r
     where r.reporter_id = me and r.created_at > now() - interval '1 day'
@@ -72,10 +73,19 @@ declare
     'fuk', 'shit', 'porn', 'ass', 'arse', 'cock', 'dick', 'cum', 'tits', 'anus', 'sex', 'rape', 'nazi', 'kike',
     'spic', 'chink', 'gook', 'coon', 'fag', 'dyke', 'twat', 'wank', 'kkk', 'paki'
   ];
+  -- Names that would look like they speak for the app.
+  reserved constant text[] := array[
+    'admin', 'administrator', 'moderator', 'mod', 'overtone', 'overtone_app', 'official',
+    'support', 'help', 'staff', 'team', 'system', 'security', 'root'
+  ];
   -- 1 stands in for both i and l.
   spelled text;
   squashed text;
 begin
+  if replace(candidate, '_', '') = any (reserved) or candidate = any (reserved) then
+    return false;
+  end if;
+
   foreach spelled in array array[
     translate(candidate, '013457', 'oieast'),
     translate(candidate, '013457', 'oleast')

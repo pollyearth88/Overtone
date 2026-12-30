@@ -22,6 +22,14 @@ and the migrations are written so that the old code keeps working on them.
 4. **Check the access rules** against the real project: `pnpm rls:check`. It makes
    two throwaway users, tries everything they shouldn't be able to do, and deletes
    them. Needs `SUPABASE_SERVICE_ROLE_KEY` in `.env.supabase.local`.
+   For v1 only, also look for names chosen before there was a word check. In the SQL
+   editor:
+
+   ```sql
+   select username from public.profiles
+   where username is not null and not private.username_allowed(username);
+   ```
+
 5. **Merge to `main`** and push. Vercel builds and deploys by itself.
 6. **Open the site** and play one question.
 

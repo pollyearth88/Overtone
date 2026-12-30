@@ -159,8 +159,22 @@ describe('direct writes', () => {
     expect(other.affectedRows).toBe(0);
   });
 
+  it('of oversized settings are refused', async () => {
+    await expect(
+      as(
+        'alice',
+        `update public.profiles set settings = jsonb_build_object('x', repeat('y', 20000)) where id = $1`,
+        [ids.alice],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+  });
+
   it('and reads are refused on the tables only functions may touch', async () => {
-    for (const table of ['blocks', 'friend_request_counts', 'challenge_invites', 'reports']) {
+    for (const table of [
+      ...['blocks', 'friend_request_counts', 'challenge_invites', 'reports'],
+      // These would show other people's user ids, and ignore blocks.
+      ...['friendships', 'challenges', 'challenge_results'],
+    ]) {
       await expect(as('alice', `select * from public.${table}`)).rejects.toMatchObject(denied);
       await expect(
         asUser(db, { role: 'anon' }, () => db.query(`select * from public.${table}`)),
@@ -472,15 +486,12 @@ describe('challenge scores', () => {
     expect(Object.keys(rows[0]!).sort()).toEqual(
       ['accuracy', 'is_creator', 'is_me', 'median_ms', 'score', 'username'].sort(),
     );
-    // The creator can read the opponent's row, but not that column.
     await expect(as('alice', 'select answers from public.challenge_results')).rejects.toMatchObject(
       denied,
     );
     await expect(as('alice', 'select * from public.challenge_results')).rejects.toMatchObject(
       denied,
     );
-    const visible = await as('alice', 'select score from public.challenge_results');
-    expect(visible.rows).toHaveLength(2);
   });
 });
 
@@ -628,6 +639,9 @@ describe('usernames', () => {
     'b1tch',
     'n1gg3r',
     'big_dick',
+    'admin',
+    'over_tone',
+    'support',
     'dick99',
     '4ss',
   ])('refuses %s', async (name) => {
@@ -636,7 +650,16 @@ describe('usernames', () => {
 
   it.each([
     ...['dickson', 'cassidy', 'bassist', 'sextet', 'peacock', 'grapes', 'akshita', 'fukuda'],
-    ...['siriporn', 'shenanigans', 'ritardando', 'cockatoo', 'essex_jazz', 'bach_1685'],
+    ...[
+      'siriporn',
+      'shenanigans',
+      'ritardando',
+      'cockatoo',
+      'essex_jazz',
+      'admiral',
+      'helper_bee',
+      'bach_1685',
+    ],
   ])('allows %s', async (name) => {
     expect(await available(name)).toBe(true);
   });

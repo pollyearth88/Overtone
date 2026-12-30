@@ -209,12 +209,23 @@ insert into _probe (label, n) values
   ('daily_res_of_bob',    (select count(*) from public.daily_results where user_id = '22222222-2222-2222-2222-222222222222')),
   ('own_profile',         (select count(*) from public.profiles)),
   ('daily_challenges',    (select count(*) from public.daily_challenges)),
-  -- Bob sent Alice a friend request, so she must see that row from the other side.
-  ('friendships_visible', (select count(*) from public.friendships)),
-  -- The link-holder path, and the participant path.
-  ('challenge_by_id',     (select count(*) from public.challenge_by_id('bbbbbbbb-0000-0000-0000-000000000003'))),
-  ('played_challenge',    (select count(*) from public.challenges)),
-  ('own_challenge_result',(select count(*) from public.challenge_results));
+  ('challenge_by_id',     (select count(*) from public.challenge_by_id('bbbbbbbb-0000-0000-0000-000000000003')));
+
+-- Until v1 these could be read directly, rows and user ids together. Now only the
+-- functions read them, which is checked further down once Alice has a username.
+do $$
+declare
+  target text;
+begin
+  foreach target in array array['friendships', 'challenges', 'challenge_results'] loop
+    begin
+      execute format('select 1 from public.%I limit 1', target);
+      insert into _probe (label, err) values ('read_' || target, 'ALLOWED');
+    exception when others then
+      insert into _probe (label, err) values ('read_' || target, sqlstate);
+    end;
+  end loop;
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- Alice's writes
@@ -457,6 +468,12 @@ insert into _probe (label, err) values
   ('username_stored',
    (select username from public.profiles where id = '11111111-1111-1111-1111-111111111111'));
 
+-- Bob sent Alice a friend request and she has played his challenge. She sees both.
+insert into _probe (label, n) values
+  ('friendships_visible', (select count(*) from public.list_friends() where username = 'bob' and status = 'incoming')),
+  ('played_challenge',    (select count(*) from public.my_challenges() where opponent_username = 'bob')),
+  ('own_challenge_result',(select count(*) from public.challenge_scores('bbbbbbbb-0000-0000-0000-000000000003') where is_me));
+
 -- ---------------------------------------------------------------------------
 -- A signed-out visitor
 -- ---------------------------------------------------------------------------
@@ -470,8 +487,15 @@ insert into _probe (label, n) values
   ('anon_challenge_by_id',   (select count(*) from public.challenge_by_id('bbbbbbbb-0000-0000-0000-000000000003'))),
   -- Zero rows, not permission denied — see note 2 in the header.
   ('anon_answers_visible',   (select count(*) from public.answers)),
-  ('anon_profiles_visible',  (select count(*) from public.profiles)),
-  ('anon_challenges_visible',(select count(*) from public.challenges));
+  ('anon_profiles_visible',  (select count(*) from public.profiles));
+
+do $$
+begin
+  perform 1 from public.challenges;
+  insert into _probe (label, err) values ('anon_challenges_visible', 'ALLOWED');
+exception when others then
+  insert into _probe (label, err) values ('anon_challenges_visible', sqlstate);
+end $$;
 
 -- These two, by contrast, really are denied: the harden_function_grants
 -- migration revoked EXECUTE from anon.
@@ -553,6 +577,10 @@ select is(_n('played_challenge'), 1::bigint,
 select is(_n('own_challenge_result'), 1::bigint,
   'Alice can read her own challenge result');
 
+select is(_e('read_friendships'), '42501', 'friendships can only be read through list_friends');
+select is(_e('read_challenges'), '42501', 'challenges can only be read through functions');
+select is(_e('read_challenge_results'), '42501', 'results can only be read through functions');
+
 select is(_e('write_answer_as_bob'), '42501',
   'Alice cannot write an answer under Bob''s user id');
 select is(_e('own_answer_into_bobs_session'), '42501',
@@ -599,7 +627,7 @@ select is(_n('anon_answers_visible'), 0::bigint,
   'a signed-out visitor sees no answers at all');
 select is(_n('anon_profiles_visible'), 0::bigint,
   'a signed-out visitor sees no profiles at all');
-select is(_n('anon_challenges_visible'), 0::bigint,
+select is(_e('anon_challenges_visible'), '42501',
   'a signed-out visitor cannot enumerate the challenges table');
 select is(_e('anon_claim_username'), '42501',
   'claim_username is not executable without a session');

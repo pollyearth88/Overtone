@@ -23,6 +23,27 @@ drop policy "Challenge results are insertable by their owner" on public.challeng
 revoke insert, update, delete, truncate on public.challenges from anon, authenticated;
 revoke insert, update, delete, truncate on public.challenge_results from anon, authenticated;
 
+-- Nor read directly. RLS lets participants see these rows, with the other person's
+-- user id in them, and knows nothing about blocks. The functions in the next
+-- migration return usernames and do.
+revoke select on public.challenges from anon, authenticated;
+revoke select on public.challenge_results from anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- What the old rules may have let in
+-- ---------------------------------------------------------------------------
+
+-- No released screen has ever written these tables, so any row in them was put
+-- there by hand, with whatever score its author liked. Nothing is deleted. Each is
+-- closed and stops counting: with no creator score, nobody is shown it. The clamp
+-- is so that one absurd value can't stop the next migration.
+update public.challenges set creator_score = null, expires_at = least(expires_at, now());
+update public.challenge_results set score = least(score, 1000);
+-- A friendship the other person never agreed to becomes a request they can answer.
+update public.friendships set status = 'pending' where status = 'accepted';
+-- There is no paid plan yet, so nobody has bought this.
+update public.profiles set plan = 'free' where plan <> 'free';
+
 -- ---------------------------------------------------------------------------
 -- profiles: only the columns a user may change
 -- ---------------------------------------------------------------------------
@@ -31,6 +52,11 @@ revoke insert, update, delete, truncate on public.challenge_results from anon, a
 -- claim_username() checks.
 revoke insert, update, delete, truncate on public.profiles from anon, authenticated;
 grant update (settings, display_name, hide_from_leaderboards) on public.profiles to authenticated;
+
+-- Settings are a few hundred bytes. `not valid` checks new writes only, so an
+-- oversized one already there can't stop this migration.
+alter table public.profiles
+  add constraint profiles_settings_size check (octet_length(settings::text) <= 16384) not valid;
 
 -- ---------------------------------------------------------------------------
 -- Helpers. In `private`, which no API role can reach.
@@ -110,7 +136,9 @@ $$;
 drop policy "Friendships are insertable by the requester" on public.friendships;
 drop policy "Friendships are updatable by either side" on public.friendships;
 drop policy "Friendships are deletable by either side" on public.friendships;
-revoke insert, update, delete, truncate on public.friendships from anon, authenticated;
+-- Reading goes through list_friends(): a direct read shows user ids, and sending
+-- somebody a request would be enough to learn theirs.
+revoke all on public.friendships from anon, authenticated;
 
 -- One row per pair, whoever asked. Without it, two people asking each other at
 -- the same moment would leave two rows.

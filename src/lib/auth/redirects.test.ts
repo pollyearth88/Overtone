@@ -113,6 +113,15 @@ describe('signInWithError', () => {
 });
 
 describe('safeNextPath, against what a browser strips', () => {
+  it.each([
+    '/.//evil.example',
+    '/..//evil.example',
+    '/%2e%2e//evil.example',
+    '/x/..//evil.example',
+  ])('refuses %s, which folds to another site', (path) => {
+    expect(safeNextPath(path)).toBe(DEFAULT_SIGNED_IN_PATH);
+  });
+
   it.each(['/\t/evil.example', '/\n/evil.example', '/\r\n/evil.example', '/\t\\evil.example'])(
     'refuses %j',
     (path) => {

@@ -23,12 +23,13 @@ export function safeNextPath(requested: string | null | undefined): string {
   if (!requested) return DEFAULT_SIGNED_IN_PATH;
   if (!requested.startsWith('/')) return DEFAULT_SIGNED_IN_PATH;
   if (requested.startsWith('//') || requested.startsWith('/\\')) return DEFAULT_SIGNED_IN_PATH;
-  // Browsers drop tabs and newlines from a URL before reading it, so `/<tab>/evil`
-  // gets past the checks above. Resolving it settles the question.
+  // Browsers drop tabs and newlines from a URL and fold up `/./` and `/../`, so
+  // `/<tab>/evil` and `/.//evil` get past the checks above. Resolve it as they
+  // would, and go by the result.
   const base = 'https://overtone.invalid';
-  if (!URL.canParse(requested, base) || new URL(requested, base).origin !== base) {
-    return DEFAULT_SIGNED_IN_PATH;
-  }
+  if (!URL.canParse(requested, base)) return DEFAULT_SIGNED_IN_PATH;
+  const url = new URL(requested, base);
+  if (url.origin !== base || url.pathname.startsWith('//')) return DEFAULT_SIGNED_IN_PATH;
   return requested;
 }
 

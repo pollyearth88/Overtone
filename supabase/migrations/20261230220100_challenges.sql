@@ -18,12 +18,6 @@ alter table public.challenges
   alter column question_count set default 10,
   add constraint challenges_creator_score_max check (creator_score <= 1000);
 
--- A creator may read their opponents' rows, which must not include what each
--- opponent answered. Nobody needs `answers` but the server.
-revoke select on public.challenge_results from anon, authenticated;
-grant select (challenge_id, user_id, score, accuracy, median_ms, created_at)
-  on public.challenge_results to authenticated;
-
 -- Who a challenge is waiting on: friends it was sent to, a rematch's opponent,
 -- and anyone who opened the link while signed in.
 create table public.challenge_invites (
@@ -89,7 +83,9 @@ begin
     end if;
   end if;
 
-  -- Far more than anyone plays. Stops one account filling the table.
+  -- Far more than anyone plays. Stops one account filling the table. Taking turns
+  -- keeps two requests at once from both being the fiftieth.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_creator::text, 1));
   if (
     select count(*) from public.challenges c
     where c.creator_id = p_creator and c.created_at > now() - interval '1 day'

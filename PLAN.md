@@ -256,6 +256,11 @@ Social:
   a whole word, so that Akshita, Dickson and "sextet" get through.
 - **Users can no longer change their own `plan` or `username` directly.** They could
   before; nobody had asked for that to be closed, but the username check depended on it.
+- **Rows written by hand under the old rules are closed, not deleted**, when the
+  migrations run: old challenges lose their score, old "accepted" friendships go back
+  to requests, and any `pro` plan goes back to `free`. No released screen ever wrote
+  any of these.
+- **Official-sounding usernames** (admin, support, overtone…) are refused too.
 - **Signing in by email returns to where you were** through a cookie. In a different
   browser it lands on Home.
 
@@ -277,6 +282,11 @@ Everything else:
 - **Lighthouse's LCP** is why a drill shows its question before it can be answered.
 
 ## Open questions
+
+- An emailed sign-in link signs in whoever opens it. Someone could send you _their_
+  link, and your practice would go to their account. Asking for a tap on the landing
+  page would stop that, and stop mail scanners using links up, at the cost of a step
+  for everyone. Left as it is for v1.
 
 - The dark palette is the spec's untested proposal. Now that it runs, does it
   need tuning? (Spec invites this.)

@@ -77,26 +77,23 @@ exceptions:
 - **`daily_challenges`** is world-readable — the same shared question set for
   everyone, and signed-out visitors may play it. It has no write policy at all;
   rows come only from `ensure_daily_challenge()`, which takes no arguments.
-- **`challenges`** is readable by its participants through RLS, and by anyone
-  holding the link through `challenge_by_id(uuid)`. "Readable by anyone with the
-  id" cannot be an RLS policy — a policy sees the row, not how the caller came
-  by its id, so `USING (true)` would also let any signed-in user enumerate the
-  table and learn who challenged whom. The RPC is an exact-id lookup returning a
-  fixed set of non-sensitive columns.
+- **A challenge** is readable by anyone holding its link, through
+  `challenge_by_id(uuid)`. That cannot be an RLS policy: a policy sees the row, not
+  how the caller came by its id, so `USING (true)` would let any signed-in user list
+  the table and learn who challenged whom.
 
 `answers` and `daily_results` have **no UPDATE policy**, and `answers` has no
 way to be rewritten even by its owner. An answer is a record of something that
 happened; the weakest-items analysis and any future server-side scoring would be
 worthless if it could be edited.
 
-**Tables no client can touch at all:** `blocks`, `challenge_invites`,
-`friend_request_counts` and `reports`. Only functions read or write them. A direct
-read of `blocks` would tell someone who had blocked them.
+**Tables no client can touch at all:** `challenges`, `challenge_results`,
+`challenge_invites`, `friendships`, `friend_request_counts`, `blocks` and `reports`.
+Only functions read or write them. A direct read would show other people's user ids,
+and one of `blocks` would tell someone who had blocked them.
 
-**Friendships change only through functions**, which know who is asking: only the
-person who was asked can accept. **`challenges` and `challenge_results` are written
-only by the server**, and `challenge_results.answers` isn't readable by anyone else.
-On `profiles` a user may update `settings`, `display_name` and
+The friendship functions know who is asking: only the person who was asked can
+accept. Challenges and their results are written only by the server. On `profiles` a user may update `settings`, `display_name` and
 `hide_from_leaderboards`, and not `plan` or `username`.
 
 People are usernames in every function that shows somebody to somebody else. None
