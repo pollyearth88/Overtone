@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 
 import { ReminderSetting } from '@/components/reminders/ReminderSetting';
 import { AccountSetting } from '@/components/settings/AccountSetting';
@@ -12,6 +13,12 @@ import { ThemeSetting } from '@/components/settings/ThemeSetting';
 export const metadata: Metadata = {
   title: 'Settings — Overtone',
 };
+
+const LEGAL_LINKS = [
+  { href: '/about', label: 'About' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/terms', label: 'Terms' },
+] as const;
 
 export default function SettingsPage() {
   return (
@@ -29,6 +36,18 @@ export default function SettingsPage() {
         <ThemeSetting />
         <DeleteAccount />
       </div>
+
+      <nav aria-label="About and legal" className="mt-4 flex justify-center gap-4">
+        {LEGAL_LINKS.map(({ href, label }) => (
+          <Link
+            key={href}
+            href={href}
+            className="text-muted hover:text-text inline-flex min-h-11 min-w-11 items-center justify-center text-sm underline underline-offset-4"
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
     </main>
   );
 }

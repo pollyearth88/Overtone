@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { SignInForm } from '@/components/auth/SignInForm';
@@ -36,6 +37,18 @@ export default async function SignInPage({ searchParams }: PageProps) {
       </p>
 
       <SignInForm next={next} {...(params.error ? { error: params.error } : {})} />
+
+      <p className="text-muted mt-3 text-xs">
+        By signing in you agree to the{' '}
+        <Link href="/terms" className="text-text underline">
+          Terms
+        </Link>{' '}
+        and{' '}
+        <Link href="/privacy" className="text-text underline">
+          Privacy policy
+        </Link>
+        .
+      </p>
     </main>
   );
 }
