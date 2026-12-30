@@ -44,7 +44,9 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: process.env.CI ? `pnpm build && pnpm start -p ${APP_PORT}` : `pnpm dev -p ${APP_PORT}`,
+      command: process.env.CI
+        ? `pnpm build && pnpm start -p ${APP_PORT}`
+        : `pnpm dev -p ${APP_PORT}`,
       url: `http://localhost:${APP_PORT}`,
       reuseExistingServer: !process.env.CI,
       timeout: 180_000,

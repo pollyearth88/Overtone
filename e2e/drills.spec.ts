@@ -125,10 +125,7 @@ test('mixed review starts from Practice and mixes modes', async ({ page }) => {
 test('practise chosen items: only those come up, and the session belongs to Stats', async ({
   page,
 }) => {
-  await openDrill(
-    page,
-    '/drill/focus?mode=intervals&items=intervals%3AP5,intervals%3AP8',
-  );
+  await openDrill(page, '/drill/focus?mode=intervals&items=intervals%3AP5,intervals%3AP8');
   await expect(page.getByRole('heading', { name: 'Which interval is that?' })).toBeVisible();
   await firstAnswer(page).click();
   await expect(page.getByText(/^Rising · /)).toBeVisible();
