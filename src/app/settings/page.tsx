@@ -4,6 +4,7 @@ import { ReminderSetting } from '@/components/reminders/ReminderSetting';
 import { AccountSetting } from '@/components/settings/AccountSetting';
 import { DeleteAccount } from '@/components/settings/DeleteAccount';
 import { DrillSettings } from '@/components/settings/DrillSettings';
+import { MidiSetting } from '@/components/settings/MidiSetting';
 import { PlacementSetting } from '@/components/settings/PlacementSetting';
 import { PrivacySetting } from '@/components/settings/PrivacySetting';
 import { ThemeSetting } from '@/components/settings/ThemeSetting';
@@ -22,6 +23,7 @@ export default function SettingsPage() {
         <AccountSetting />
         <PrivacySetting />
         <DrillSettings />
+        <MidiSetting />
         <ReminderSetting />
         <PlacementSetting />
         <ThemeSetting />
