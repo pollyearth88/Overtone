@@ -39,19 +39,23 @@ The work is described in [V1_PROMPT.md](./V1_PROMPT.md). To resume: check out
 
 - [x] 1. Three reviews, findings confirmed and fixed
 - [x] 2. Migrations on an empty database and on top of the live 12
-- [ ] 3. Final checks, CI green, worktrees removed
+- [x] 3. Final checks, CI green, worktrees removed
 - [x] 4. Docs
 
-## Where this stopped
+## Final measurements
 
-Everything above is built and pushed. Left in Part 3 item 3:
+December 30, 2026, on the finished code. CI green, `pnpm audit` clean.
 
-- [ ] Confirm CI is green on the last commit
-- [ ] One more `pnpm audit` and Lighthouse run on the final code
+Lighthouse performance. Accessibility and best practices were 100 on every run.
 
-Lighthouse, December 30, before the last review fixes (performance; accessibility
-and best practices were 100 everywhere): Home 100 mobile, 98 desktop; drill **87
-mobile, below the 90 target**, 99 desktop.
+| Page  | Mobile | Desktop |
+| ----- | -----: | ------: |
+| Home  |    100 |      99 |
+| Drill |     83 |      98 |
+
+The mobile drill is **below the 90 target** in Lighthouse's default mode, which
+estimates a slow phone. With the slowdown really applied (`--throttling-method=devtools`)
+it scores 91. What's left is mostly the audio library starting up.
 
 Known and left: an emailed sign-in link signs in whoever opens it (`PLAN.md`, open
 questions); a few buttons on Learn are still two Tab stops; lock icons sit close to
