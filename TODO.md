@@ -423,8 +423,12 @@ Item by item in `docs/V1_PROGRESS.md`.
 - [ ] Fill in the four placeholders in `src/lib/legal/placeholders.ts` and review the
       privacy policy and terms
 - [ ] Check the "Confirm sign up" email template (`supabase/README.md`)
-- [ ] `pnpm db:push`, then `pnpm rls:check`
-- [ ] Merge `v1` into `main`
+- [ ] Sign-in email needs custom SMTP: the built-in sender only reaches Supabase team
+      members, 2 an hour, and free projects made after 3 June 2026 cannot edit the
+      templates without it. The app needs both edited templates. Google is off in the
+      hosted project, so its button fails until it is set up
+- [x] `pnpm db:push`, then `pnpm rls:check`
+- [x] Merge `v1` into `main`
 - [ ] `pnpm db:types` afterwards; the types were edited by hand to match
 
 ### Not verified by anything automated
